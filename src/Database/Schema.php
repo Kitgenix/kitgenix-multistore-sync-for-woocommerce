@@ -243,11 +243,13 @@ final class Schema {
         $old = $p . 'inventory_ledger';
         $new = $p . 'inv_ledger';
         if ( strlen( $old ) > 64 ) return; // Never existed on this site; nothing to rename.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time schema-migration check (table existence can't be cached) run only during install/upgrade, not request-time data access.
         $old_exists = (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $old ) ) === $old;
         if ( ! $old_exists ) return;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- see note above.
         $new_exists = (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $new ) ) === $new;
         if ( $new_exists ) return; // Already migrated.
-        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $old/$new are derived from $wpdb->prefix plus a fixed literal, never user input; table/column identifiers cannot be passed through $wpdb->prepare().
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $old/$new are derived from $wpdb->prefix plus a fixed literal, never user input; table/column identifiers cannot be passed through $wpdb->prepare().
         $wpdb->query( "RENAME TABLE `{$old}` TO `{$new}`" );
     }
 
@@ -255,8 +257,9 @@ final class Schema {
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_fallback_health_check' );
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_fallback_reconcile' );
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_fallback_cleanup' );
+        wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_prune_events' );
         if ( function_exists( 'as_unschedule_all_actions' ) ) {
-            foreach ( array( 'kitgenix_multistore_sync_for_woocommerce_health_check', 'kitgenix_multistore_sync_for_woocommerce_reconcile', 'kitgenix_multistore_sync_for_woocommerce_cleanup' ) as $hook ) {
+            foreach ( array( 'kitgenix_multistore_sync_for_woocommerce_health_check', 'kitgenix_multistore_sync_for_woocommerce_reconcile', 'kitgenix_multistore_sync_for_woocommerce_cleanup', 'kitgenix_multistore_sync_for_woocommerce_prune_events' ) as $hook ) {
                 as_unschedule_all_actions( $hook, array(), 'kitgenix-multistore-sync-for-woocommerce' );
             }
         }

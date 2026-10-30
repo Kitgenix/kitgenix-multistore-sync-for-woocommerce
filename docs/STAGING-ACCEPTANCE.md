@@ -5,8 +5,8 @@ Run this matrix on at least two clean HTTPS WooCommerce staging stores before a 
 ## Environment
 
 - WordPress 6.8+ (tested up to 7.1)
-- WooCommerce 10.0+ (tested up to 11.0.0)
-- PHP 8.1–8.4
+- WooCommerce 10.0+ (tested up to 11.2.1)
+- PHP 8.2–8.5
 - HTTPS on production-equivalent sites
 - WP-Cron working or Action Scheduler available
 - HPOS tested in the mode used by the target stores

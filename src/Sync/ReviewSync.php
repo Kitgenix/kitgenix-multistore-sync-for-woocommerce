@@ -8,20 +8,37 @@ use Kitgenix\MultiStore\Support\Settings;
 use Kitgenix\MultiStore\Support\Uuid;
 
 final class ReviewSync {
+    private array $pending = array();
+
     public function __construct( private MappingRepository $mappings, private Dispatcher $dispatcher, private Settings $settings, private Logger $logger ) {}
 
     public function hooks(): void {
-        add_action( 'comment_post', array( $this, 'comment_created' ), 30, 3 );
+        // wp_insert_comment, not comment_post: comment_post only fires for the core comment form (wp_new_comment), so reviews
+        // created directly with wp_insert_comment() - e.g. Customer Reviews for WooCommerce reminder forms and imports - were never sent.
+        add_action( 'wp_insert_comment', array( $this, 'comment_created' ), 30, 1 );
         add_action( 'edit_comment', array( $this, 'comment_changed' ), 30, 1 );
         add_action( 'transition_comment_status', array( $this, 'status_changed' ), 30, 3 );
-        add_action( 'deleted_comment', array( $this, 'comment_deleted' ), 30, 2 );
+        // delete_comment, not deleted_comment: core removes comment meta (and with it the review network ID) before deleted_comment fires.
+        add_action( 'delete_comment', array( $this, 'comment_deleted' ), 30, 2 );
+        add_action( 'shutdown', array( $this, 'flush' ), 30 );
     }
 
-    public function comment_created( int $comment_id, string|int $approved, array $data ): void { $this->comment_changed( $comment_id ); }
+    public function comment_created( int $comment_id ): void { $this->comment_changed( $comment_id ); }
     public function status_changed( string $new, string $old, \WP_Comment $comment ): void { if ( $new !== $old ) $this->comment_changed( (int) $comment->comment_ID ); }
 
+    // Sending is deferred to shutdown because the rating (and other review meta) is often saved after the comment row is inserted.
+    // The remote-context check must happen now: received reviews are inserted inside Context::remote(), which has ended by shutdown.
     public function comment_changed( int $comment_id ): void {
         if ( Context::is_remote() || 'yes' !== $this->settings->get( 'sync_reviews', 'no' ) ) return;
+        $this->pending[ $comment_id ] = true;
+    }
+
+    public function flush(): void {
+        foreach ( array_keys( $this->pending ) as $comment_id ) $this->send( (int) $comment_id );
+        $this->pending = array();
+    }
+
+    private function send( int $comment_id ): void {
         $comment = get_comment( $comment_id ); if ( ! $comment || 'review' !== $comment->comment_type || 'product' !== get_post_type( $comment->comment_post_ID ) ) return;
         if ( $this->settings->is_connected() && 'network' !== $this->settings->get( 'review_direction', 'network' ) ) return;
         $product_network = (string) get_post_meta( $comment->comment_post_ID, '_kitgenix_multistore_sync_for_woocommerce_network_id', true );
@@ -37,6 +54,7 @@ final class ReviewSync {
     }
 
     public function comment_deleted( int $comment_id, \WP_Comment $comment ): void {
+        unset( $this->pending[ (int) $comment_id ] );
         if ( Context::is_remote() || 'yes' !== $this->settings->get( 'sync_reviews', 'no' ) || 'review' !== $comment->comment_type ) return;
         if ( $this->settings->is_connected() && 'network' !== $this->settings->get( 'review_direction', 'network' ) ) return;
         $review_network = (string) get_comment_meta( $comment_id, '_kitgenix_multistore_sync_for_woocommerce_review_network_id', true );

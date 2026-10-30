@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Kitgenix MultiStore Sync for WooCommerce 2.1.0\n"
+"Project-Id-Version: Kitgenix MultiStore Sync for WooCommerce 2.2.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/kitgenix-multistore-sync-for-woocommerce\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-13T09:28:28+00:00\n"
+"POT-Creation-Date: 2026-10-30T10:25:28+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: kitgenix-multistore-sync-for-woocommerce\n"
@@ -278,124 +278,124 @@ msgstr ""
 msgid "Support"
 msgstr ""
 
-#: src/Admin/Admin.php:682
+#: src/Admin/Admin.php:683
 msgid "Activity Log"
 msgstr ""
 
-#: src/Admin/Admin.php:682
+#: src/Admin/Admin.php:683
 msgid "A record of recent network sync events, newest first."
 msgstr ""
 
-#: src/Admin/Admin.php:684
+#: src/Admin/Admin.php:685
 msgid "This permanently deletes every log entry on this site. Continue?"
 msgstr ""
 
-#: src/Admin/Admin.php:684
+#: src/Admin/Admin.php:685
 msgid "Clear log"
 msgstr ""
 
-#: src/Admin/Admin.php:686
+#: src/Admin/Admin.php:687
 msgid "Search log…"
 msgstr ""
 
-#: src/Admin/Admin.php:687
+#: src/Admin/Admin.php:688
 msgid "Time"
 msgstr ""
 
-#: src/Admin/Admin.php:687
+#: src/Admin/Admin.php:688
 msgid "Level"
 msgstr ""
 
-#: src/Admin/Admin.php:687
-#: src/Admin/Admin.php:699
+#: src/Admin/Admin.php:688
+#: src/Admin/Admin.php:700
 msgid "Category"
 msgstr ""
 
-#: src/Admin/Admin.php:687
+#: src/Admin/Admin.php:688
 msgid "Message"
 msgstr ""
 
-#: src/Admin/Admin.php:687
+#: src/Admin/Admin.php:688
 msgid "Context"
 msgstr ""
 
-#: src/Admin/Admin.php:694
+#: src/Admin/Admin.php:695
 msgid "No matching log entries"
 msgstr ""
 
-#: src/Admin/Admin.php:696
+#: src/Admin/Admin.php:697
 msgid "No log entries yet"
 msgstr ""
 
-#: src/Admin/Admin.php:696
+#: src/Admin/Admin.php:697
 msgid "Sync activity will appear here as it happens."
 msgstr ""
 
-#: src/Admin/Admin.php:699
+#: src/Admin/Admin.php:700
 msgid "What the categories mean"
 msgstr ""
 
-#: src/Admin/Admin.php:699
+#: src/Admin/Admin.php:700
 msgid "Recoverable categories are usually not a problem – they explain themselves and clear up on their own. Everything else is worth a look."
 msgstr ""
 
-#: src/Admin/Admin.php:699
+#: src/Admin/Admin.php:700
 msgid "What it means"
 msgstr ""
 
-#: src/Admin/Admin.php:699
+#: src/Admin/Admin.php:700
 msgid "Action needed?"
 msgstr ""
 
-#: src/Admin/Admin.php:821
+#: src/Admin/Admin.php:822
 msgid "Copy plugin link:"
 msgstr ""
 
-#: src/Admin/Admin.php:825
+#: src/Admin/Admin.php:826
 msgid "Support Kitgenix"
 msgstr ""
 
-#: src/Admin/Admin.php:826
+#: src/Admin/Admin.php:827
 msgid "Help us keep building"
 msgstr ""
 
-#: src/Admin/Admin.php:827
+#: src/Admin/Admin.php:828
 msgid "This plugin keeps every connected store on one shared catalogue – products, stock, orders, coupons and customers stay in step through a signed queue instead of manual re-entry, with no premium tiers or feature gates anywhere. If it saves you the trouble of updating several stores by hand, a donation helps keep it built, tested and supported."
 msgstr ""
 
-#: src/Admin/Admin.php:828
+#: src/Admin/Admin.php:829
 msgid "Donate with PayPal"
 msgstr ""
 
-#: src/Admin/Admin.php:829
+#: src/Admin/Admin.php:830
 msgid "Donations are entirely optional. Kitgenix plugins keep working whether you donate or not."
 msgstr ""
 
-#: src/Admin/Admin.php:833
+#: src/Admin/Admin.php:834
 msgid "Leave a review"
 msgstr ""
 
-#: src/Admin/Admin.php:834
+#: src/Admin/Admin.php:835
 msgid "Read the docs"
 msgstr ""
 
-#: src/Admin/Admin.php:835
+#: src/Admin/Admin.php:836
 msgid "Copy plugin link"
 msgstr ""
 
-#: src/Admin/Admin.php:923
+#: src/Admin/Admin.php:924
 msgid "Integrated"
 msgstr ""
 
-#: src/Admin/Admin.php:923
+#: src/Admin/Admin.php:924
 msgid "No adapter"
 msgstr ""
 
-#: src/Admin/Admin.php:924
+#: src/Admin/Admin.php:925
 msgid "OK"
 msgstr ""
 
-#: src/Admin/Admin.php:924
+#: src/Admin/Admin.php:925
 msgid "Fail"
 msgstr ""
 
@@ -443,6 +443,30 @@ msgstr ""
 
 #: src/Admin/ProductPanel.php:16
 msgid "Checked fields remain locally managed and are not overwritten by incoming product updates."
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:17
+msgid "Kitgenix MultiStore: inventory engine"
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:23
+msgid "Two Kitgenix inventory engines are active at the same time"
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:23
+msgid "Only one Kitgenix inventory engine is active"
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:25
+msgid "Kitgenix MultiStore Sync"
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:26
+msgid "Kitgenix Stock Sync for WooCommerce is active and this plugin's own inventory sync (Sync Inventory) is also enabled. Both plugins write stock independently with different protocols, secrets and identity schemes, which can oversell stock or make the two feed changes back into each other. Disable inventory sync in one of the two plugins."
+msgstr ""
+
+#: src/Diagnostics/NetworkDoctor.php:26
+msgid "No conflicting inventory sync engine was detected."
 msgstr ""
 
 #: src/Orders/MyAccount.php:31
@@ -791,79 +815,87 @@ msgid "No control store is currently connected to allocate the next sequential o
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:355
-msgid "The order status supplied is not a valid WooCommerce order status."
+msgid "A coupon was refused because its product or category restriction matched nothing on this store, which would have made it valid for every product. Sync the restricted products/categories first, then re-save the coupon on the control store."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:359
-msgid "An order note action was submitted with empty note text."
+msgid "A coupon was refused because this store already has its own, unlinked coupon with the same code. Rename or delete the local coupon, then re-save the coupon on the control store."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:363
-msgid "A refund was requested with an amount of zero or less."
+msgid "The order status supplied is not a valid WooCommerce order status."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:367
-msgid "A refund was requested for more than the order's remaining refundable amount."
+msgid "An order note action was submitted with empty note text."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:371
-msgid "The synced product declared a product type this store does not support."
+msgid "A refund was requested with an amount of zero or less."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:375
-msgid "A customer order history lookup was requested without a valid email address."
+msgid "A refund was requested for more than the order's remaining refundable amount."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:379
-msgid "Network sequential order numbers were requested but are turned off in Settings."
+msgid "The synced product declared a product type this store does not support."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:383
-msgid "Network My Account order history was requested but is turned off in Settings."
+msgid "A customer order history lookup was requested without a valid email address."
 msgstr ""
 
 #: src/Support/ErrorCatalog.php:387
+msgid "Network sequential order numbers were requested but are turned off in Settings."
+msgstr ""
+
+#: src/Support/ErrorCatalog.php:391
+msgid "Network My Account order history was requested but is turned off in Settings."
+msgstr ""
+
+#: src/Support/ErrorCatalog.php:395
 msgid "A refund tried to charge back the original payment gateway, but remote gateway refunds are turned off in Settings."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:393
+#: src/Support/ErrorCatalog.php:401
 msgid "Applying this event raised an unexpected PHP exception. See the Log for the underlying message."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:397
+#: src/Support/ErrorCatalog.php:405
 msgid "The local sync event record could not be created (database write failure)."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:401
+#: src/Support/ErrorCatalog.php:409
 msgid "WooCommerce raised an exception while applying the synced product data. See the Log for the underlying message."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:405
+#: src/Support/ErrorCatalog.php:413
 msgid "WooCommerce accepted the refund request but did not create a refund object."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:409
+#: src/Support/ErrorCatalog.php:417
 msgid "WooCommerce could not create the local order while importing a network order snapshot."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:413
+#: src/Support/ErrorCatalog.php:421
 msgid "The imported order's creation date could not be parsed, so the default order date was kept. Non-blocking – the order itself still imported."
 msgstr ""
 
-#: src/Support/ErrorCatalog.php:417
+#: src/Support/ErrorCatalog.php:425
 msgid "Reading the WooCommerce Square integration's system-of-record setting raised an exception. Non-blocking – the Integrations tab shows Square as detected without that extra detail."
 msgstr ""
 
-#: src/Sync/InventorySync.php:195
+#: src/Sync/InventorySync.php:211
 msgid "We could not verify network stock availability. Please try checkout again."
 msgstr ""
 
-#: src/Sync/InventorySync.php:196
+#: src/Sync/InventorySync.php:212
 msgid "an item"
 msgstr ""
 
 #. translators: 1: available quantity, 2: item name
-#: src/Sync/InventorySync.php:198
+#: src/Sync/InventorySync.php:214
 #, php-format
 msgid "Only %1$s of %2$s is currently available across the store network."
 msgstr ""

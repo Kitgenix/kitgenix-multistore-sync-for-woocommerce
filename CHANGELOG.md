@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.2.0 – 30 October 2026
+
+- **New:** Added a coexistence check for the two Kitgenix inventory engines. If Kitgenix Stock Sync for WooCommerce is active at the same time as this plugin's own "Sync Inventory" setting, both now write stock independently with different protocols, secrets and identity schemes, which can oversell stock or make the two plugins feed changes back into each other in a loop. This is now flagged as a failing "Inventory Engine" row on the Network Doctor screen and `wp kitgenix-multistore-sync-for-woocommerce doctor`, as a critical result in WordPress's own Site Health status check, and in the `/diagnostics` REST response, so an admin running both is told to pick one engine instead of finding out from a stock mismatch.
+- **Fix:** A variable product could keep showing "Out of stock" on a connected store after a variation was restocked. Stock changes sent through the authoritative inventory ledger - how every stock change syncs, not just a full product sync - updated the variation's own stock but never recalculated its parent product's cached stock status, which is what shop, category and search pages actually check. The parent is now resynced whenever a variation's stock changes this way, and stale product caches are cleared on both.
+- **Fix:** Product reviews created outside the standard WooCommerce review form now sync. Reviews added with `wp_insert_comment()`, such as those from Customer Reviews for WooCommerce reminder forms and review imports, were never sent to other stores. Review changes are now sent once at the end of the request, so the star rating is always included.
+- **Fix:** Deleting a product review now syncs to other stores. The delete was detected after WordPress had already removed the review's network ID, so it was never sent in either direction.
+- **Fix:** A synced coupon restricted to specific products or categories no longer becomes valid for every product on a store that lacks those products. WooCommerce treats an empty restriction list as "all products", so a restriction that matches nothing on the receiving store (including products without SKUs) is now refused and logged as a conflict instead of being applied. Partially matched restrictions still sync and log a warning.
+- **Fix:** Draft, pending and scheduled coupons on the control store are no longer published immediately on connected stores. Coupon status now syncs, and scheduled coupons go live on connected stores when they publish on the control store.
+- **Fix:** Restoring a coupon from the trash, or deleting one permanently, on the control store now updates connected stores. Previously a permanently deleted coupon stayed live everywhere else.
+- **Fix:** An incoming network coupon no longer silently overwrites a connected store's own coupon that uses the same code. The event is refused with a clear conflict message. Developers can opt back in with the `kitgenix_multistore/coupon/adopt_existing_code` filter.
+- **Tweak:** Coupon changes are now sent once per request, at the end of the save, so a single admin save no longer risks sending an incomplete coupon.
+- **Fix:** Sync event history no longer grows without limit. The events table kept a full product snapshot for every product save, bulk sync, stock update and order forever, which could reach multiple gigabytes. A completed event's payload is now emptied as soon as every store has received it, and the daily cleanup job now deletes completed and failed events (and their delivery records) older than the Log retention setting. Large tables are cleaned in short batches that continue automatically, so the first run on a big table never blocks the site. Events with deliveries still pending or retrying are never removed, and failed events keep their payload until they age out, so Retry keeps working.
+- **New:** New WP-CLI command `wp kitgenix-multistore-sync-for-woocommerce prune-events [--days=<n>] [--optimize]` for an immediate one-off cleanup of sync event history. `--optimize` rebuilds the events and deliveries tables afterwards so the freed disk space is returned to the server.
+- **Tweak:** The Log retention setting description now notes that it also controls how long finished sync event history is kept.
+- **Security:** The store pairing code is no longer passed in the admin page URL, so it no longer ends up in browser history, server logs or Referer headers. The Stores screen now reads the active code from server-side storage, which also stops a crafted link from displaying a fake pairing code.
+- **Improved:** Raised the minimum PHP version to 8.2 (`Requires PHP: 8.2`). The bootstrap PHP check and the Network Doctor PHP check now also require PHP 8.2.
+- **Improved:** Tested up to WordPress 7.4 and WooCommerce 11.2.1, and reviewed for compatibility with PHP 8.2 to 8.5. The full codebase passes syntax checks on PHP 8.5 and a PHPCompatibility scan for PHP 8.2–8.5, and uses no dynamic properties or functions deprecated in PHP 8.2–8.5.
+- **Improved:** Declared compatibility with the WooCommerce Cart and Checkout blocks (`cart_checkout_blocks`), so WooCommerce no longer lists the plugin as possibly incompatible in the Checkout block editor.
+- **Fix:** The CSV `$escape` argument is now passed explicitly in the network orders CSV export, preventing "the $escape parameter must be provided" deprecation notices on PHP 8.4 and later. The CSV format is unchanged.
+- **Dev:** Corrected WordPress coding-standards (PHPCS) suppression comments on the event-pruning `IN (...)` queries and the one-time `inventory_ledger` to `inv_ledger` schema-migration check; no behaviour change.
+- **Dev:** Removed the PluginScore verification code from the readme, as Kitgenix Plugin Score has been discontinued.
+- **Dev:** Bumped the version to 2.2.0 across the plugin.
+- **Documentation:** Regenerated the `.pot` translation template for 2.2.0.
+- **Documentation:** The readme changelog now lists only the current release. The full release history is in `CHANGELOG.md`.
+
+## 2.1.2 – 13 October 2026
+
+- **Fix:** Bump version to 2.1.2 across the plugin.
+
+## 2.1.1 – 13 October 2026
+
+- **Fix:** Updated PluginScore Verification code.
+
 ## 2.1.0 – 13 October 2026
 
 - **New:** Added a manual "Clear log" button to the Log page for immediately wiping technical logs.

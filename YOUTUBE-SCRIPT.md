@@ -8,7 +8,7 @@
 
 **Estimated runtime:** about 16–17 minutes (roughly 2,800 spoken words at a typical presenting pace of 165–175 words per minute; allow a little longer if screen demos run with pauses)
 
-**Plugin version covered:** 2.1.0 (requires WordPress 6.8+, PHP 8.1+, WooCommerce 10.0+, installed on every store in the network)
+**Plugin version covered:** 2.2.0 (requires WordPress 6.8+, PHP 8.2+, WooCommerce 10.0+, installed on every store in the network)
 
 ---
 

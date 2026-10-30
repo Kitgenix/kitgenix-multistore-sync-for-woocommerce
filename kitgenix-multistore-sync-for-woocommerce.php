@@ -3,24 +3,24 @@
  * Plugin Name: Kitgenix MultiStore Sync for WooCommerce
  * Plugin URI: https://kitgenix.com/
  * Description: Secure, queue-backed multi-store product, inventory, order, customer and coupon synchronisation for WooCommerce.
- * Version: 2.1.2
+ * Version: 2.2.0
  * Author: Kitgenix
  * Author URI: https://kitgenix.com/
  * Text Domain: kitgenix-multistore-sync-for-woocommerce
  * Domain Path: /languages
  * Requires at least: 6.8
- * Tested up to: 7.1
- * Requires PHP: 8.1
+ * Tested up to: 7.4
+ * Requires PHP: 8.2
  * Requires Plugins: woocommerce
  * WC requires at least: 10.0
- * WC tested up to: 11.0.0
+ * WC tested up to: 11.2.1
  * Network: true
  * License: GPL-2.0-or-later
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_VERSION', '2.1.2' );
+define( 'KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_VERSION', '2.2.0' );
 define( 'KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_DB_VERSION', '1.0.0' );
 define( 'KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_FILE', __FILE__ );
 define( 'KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_DIR', plugin_dir_path( __FILE__ ) );
@@ -656,6 +656,7 @@ add_action(
     static function (): void {
         if ( class_exists( '\\Automattic\\WooCommerce\\Utilities\\FeaturesUtil' ) ) {
             \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+            \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
         }
     }
 );
@@ -692,7 +693,7 @@ add_action(
             return;
         }
 
-        if ( version_compare( PHP_VERSION, '8.1', '<' ) ) {
+        if ( version_compare( PHP_VERSION, '8.2', '<' ) ) {
             return;
         }
 

@@ -68,7 +68,7 @@ final class Plugin {
         $coupon_sync = new CouponSync( $mappings, $dispatcher, $settings, $logger ); $customer_sync = new CustomerSync( $customers, $dispatcher, $settings, $logger );
         $review_sync = new ReviewSync( $mappings, $dispatcher, $settings, $logger );
         $processor = new EventProcessor( $events, $conflicts, $stores, $applier, $inventory_sync, $order_sync, $coupon_sync, $customer_sync, $review_sync, $product_sync, $dispatcher, $settings, $logger );
-        $reconciler = new Reconciler( $inventory, $mappings, $stores, $client, $dispatcher, $logger, $product_sync ); $doctor = new NetworkDoctor( $stores, $client, $events, $inventory, $logger, $conflicts ); $engine = new Engine( $automations, $mappings, $logger );
+        $reconciler = new Reconciler( $inventory, $mappings, $stores, $client, $dispatcher, $logger, $product_sync ); $doctor = new NetworkDoctor( $stores, $client, $events, $inventory, $logger, $conflicts, $settings ); $engine = new Engine( $automations, $mappings, $logger );
         $bulk_job = new BulkJob( $product_sync, $inventory, $mappings, $stores, $client, $dispatcher, $logger );
         $my_account = new MyAccount( $orders, $stores, $settings, $client ); $order_exporter = new OrderExporter( $orders, $stores ); $bulk_tools = new BulkProductTools( $product_sync );
 
@@ -76,7 +76,7 @@ final class Plugin {
 
         ( new Routes( $stores, $client, $processor, $inventory, $mappings, $orders, $order_sync, $order_numbers, $doctor, $logger ) )->hooks();
         $access->hooks(); $media->hooks(); $integrations->hooks(); $import_bridge->hooks(); $native->hooks(); $queue->hooks(); $product_sync->hooks(); $inventory_sync->hooks(); $order_sync->hooks(); $order_importer->hooks(); $order_numbers->hooks();
-        $coupon_sync->hooks(); $customer_sync->hooks(); $review_sync->hooks(); $reconciler->hooks(); $engine->hooks(); $my_account->hooks(); $bulk_tools->hooks(); $bulk_job->hooks();
+        $coupon_sync->hooks(); $customer_sync->hooks(); $review_sync->hooks(); $reconciler->hooks(); $engine->hooks(); $my_account->hooks(); $bulk_tools->hooks(); $bulk_job->hooks(); $doctor->hooks();
         ( new ProductPanel( $stores, $mappings, $product_sync, $settings ) )->hooks(); ( new Admin( $this ) )->hooks();
         if ( defined( 'WP_CLI' ) && WP_CLI ) Commands::register( $this );
         do_action( 'kitgenix_multistore_loaded', $this );

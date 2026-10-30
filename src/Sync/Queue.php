@@ -17,7 +17,7 @@ final class Queue {
     public function hooks():void{
         add_action('kitgenix_multistore_sync_for_woocommerce_process_delivery',array($this,'process'),10,2);
         add_action('kitgenix_multistore_sync_for_woocommerce_health_check',array($this,'health_check'));
-        add_action('kitgenix_multistore_sync_for_woocommerce_fallback_health_check',array($this,'health_check'));add_action('kitgenix_multistore_sync_for_woocommerce_cleanup',array($this,'cleanup'));add_action('kitgenix_multistore_sync_for_woocommerce_fallback_cleanup',array($this,'cleanup'));add_filter('cron_schedules',array($this,'cron_schedules'));
+        add_action('kitgenix_multistore_sync_for_woocommerce_fallback_health_check',array($this,'health_check'));add_action('kitgenix_multistore_sync_for_woocommerce_cleanup',array($this,'cleanup'));add_action('kitgenix_multistore_sync_for_woocommerce_fallback_cleanup',array($this,'cleanup'));add_action('kitgenix_multistore_sync_for_woocommerce_prune_events',array($this,'prune_events'));add_filter('cron_schedules',array($this,'cron_schedules'));
         add_action('init',array($this,'ensure_schedules'),30);
     }
     public function ensure_schedules():void{
@@ -88,7 +88,15 @@ final class Queue {
     private function maybe_complete_event(string $event_uuid):void{global$wpdb;$table=$wpdb->prefix.'kitgenix_multistore_sync_for_woocommerce_deliveries';$open=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE event_uuid=%s AND status NOT IN ('completed','failed')",$event_uuid));if(0!==$open)return;$failed=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE event_uuid=%s AND status='failed'",$event_uuid));$this->events->mark_event($event_uuid,$failed?'failed':'completed');}
     // phpcs:enable
     public function cron_schedules(array$schedules):array{$schedules['kitgenix_multistore_sync_for_woocommerce_five_minutes']=array('interval'=>300,'display'=>'Every five minutes (Kitgenix MultiStore)');return$schedules;}
-    public function cleanup():void{$this->logger->cleanup((int)$this->settings->get('log_retention_days',30));}
+    public function cleanup():void{$this->logger->cleanup((int)$this->settings->get('log_retention_days',30));$this->prune_events();}
+    // Shares the log retention window. A table that is too big for one pass (e.g. the first run on a
+    // site that has never pruned) continues in follow-up async jobs instead of one long cron request.
+    public function prune_events():void{
+        if(!$this->events->prune((int)$this->settings->get('log_retention_days',30)))return;
+        $hook='kitgenix_multistore_sync_for_woocommerce_prune_events';
+        if(function_exists('as_schedule_single_action')){as_schedule_single_action(time()+60,$hook,array(),self::GROUP,true);}
+        elseif(!wp_next_scheduled($hook)){wp_schedule_single_event(time()+60,$hook);}
+    }
     public function health_check():void{
         foreach($this->stores->active() as $store){
             $r=$this->client->request($store['uuid'],'POST','/health',array(),true);

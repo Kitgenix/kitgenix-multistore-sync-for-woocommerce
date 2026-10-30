@@ -350,6 +350,14 @@ final class ErrorCatalog {
             ),
 
             // Validation errors – bad input data or a disabled feature
+            'kitgenix_multistore_sync_for_woocommerce_coupon_restriction'      => array(
+                'category' => 'validation-error',
+                'note'     => __( 'A coupon was refused because its product or category restriction matched nothing on this store, which would have made it valid for every product. Sync the restricted products/categories first, then re-save the coupon on the control store.', 'kitgenix-multistore-sync-for-woocommerce' ),
+            ),
+            'kitgenix_multistore_sync_for_woocommerce_coupon_code_conflict'    => array(
+                'category' => 'validation-error',
+                'note'     => __( 'A coupon was refused because this store already has its own, unlinked coupon with the same code. Rename or delete the local coupon, then re-save the coupon on the control store.', 'kitgenix-multistore-sync-for-woocommerce' ),
+            ),
             'kitgenix_multistore_sync_for_woocommerce_order_status'             => array(
                 'category' => 'validation-error',
                 'note'     => __( 'The order status supplied is not a valid WooCommerce order status.', 'kitgenix-multistore-sync-for-woocommerce' ),

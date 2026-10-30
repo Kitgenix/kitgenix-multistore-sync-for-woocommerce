@@ -18,7 +18,7 @@ final class OrderExporter {
         $format = 'xlsx' === $format ? 'xlsx' : 'csv'; $filename = 'kitgenix-network-orders-' . gmdate( 'Y-m-d-His' ) . '.' . $format;
         nocache_headers(); header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
         if ( 'csv' === $format ) { header( 'Content-Type: text/csv; charset=utf-8' ); $out = fopen( 'php://output', 'wb' ); fwrite( $out, "\xEF\xBB\xBF" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- writing to a php://output stream handle, not a real file.
-            if ( $rows ) fputcsv( $out, array_keys( $rows[0] ) ); foreach ( $rows as $row ) fputcsv( $out, $row ); fclose( $out ); exit; } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closing a php://output stream handle, not a real file.
+            if ( $rows ) fputcsv( $out, array_keys( $rows[0] ), ',', '"', '\\' ); foreach ( $rows as $row ) fputcsv( $out, $row, ',', '"', '\\' ); fclose( $out ); exit; } // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closing a php://output stream handle, not a real file.
         if ( ! class_exists( '\\ZipArchive' ) ) wp_die( 'PHP ZipArchive is required for XLSX exports.' );
         header( 'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ); echo $this->xlsx( $rows ); exit; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- xlsx() returns raw binary XLSX (zip) file bytes for direct download, not HTML; escaping would corrupt the file.
     }

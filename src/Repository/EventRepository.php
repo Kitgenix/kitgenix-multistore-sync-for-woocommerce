@@ -42,7 +42,41 @@ final class EventRepository {
 
     public function exists( string $uuid ): bool { global $wpdb; return (bool)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$this->events} WHERE event_uuid=%s LIMIT 1",$uuid)); }
     public function get( string $uuid ): ?array { global $wpdb; $r=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->events} WHERE event_uuid=%s LIMIT 1",$uuid),ARRAY_A); if($r){$r['payload']=json_decode((string)$r['payload'],true)?:array();} return $r?:null; }
-    public function mark_event( string $uuid, string $status ): void { global $wpdb; $d=array('status'=>$status); if('completed'===$status){$d['completed_at']=current_time('mysql',true);} $wpdb->update($this->events,$d,array('event_uuid'=>$uuid)); }
+    // A completed event's payload is never read again (only pending/retrying/paused/failed deliveries
+    // re-send it, and the receiving side only checks status for idempotency), so it is emptied on
+    // completion rather than keeping a full product snapshot per save for the whole retention window.
+    public function mark_event( string $uuid, string $status ): void { global $wpdb; $d=array('status'=>$status); if('completed'===$status){$d['completed_at']=current_time('mysql',true);$d['payload']='{}';} $wpdb->update($this->events,$d,array('event_uuid'=>$uuid)); }
+
+    /**
+     * Deletes finished (completed/failed) events older than $days together with their delivery rows,
+     * then empties any completed payloads left over from before mark_event() did so. Works in small
+     * batches so a very large table never holds a long lock; returns true when the time budget ran
+     * out with work remaining, so the caller can schedule a continuation.
+     */
+    public function prune( int $days, int $time_limit = 20 ): bool {
+        global $wpdb;
+        $batch    = 500;
+        $cutoff   = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS * max( 1, $days ) );
+        $deadline = microtime( true ) + max( 1, $time_limit );
+        do {
+            $uuids = $wpdb->get_col( $wpdb->prepare( "SELECT e.event_uuid FROM {$this->events} e WHERE e.created_at < %s AND e.status IN ('completed','failed') AND NOT EXISTS (SELECT 1 FROM {$this->deliveries} d WHERE d.event_uuid=e.event_uuid AND d.status NOT IN ('completed','failed')) LIMIT %d", $cutoff, $batch ) );
+            if ( ! $uuids ) break;
+            $in = implode( ',', array_fill( 0, count( $uuids ), '%s' ) );
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a run-time-built string of %s placeholders (one per $uuids entry), matching the array passed as prepare()'s replacement values; the sniff cannot statically count a dynamic placeholder list.
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->deliveries} WHERE event_uuid IN ({$in})", $uuids ) );
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- see note above.
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->events} WHERE event_uuid IN ({$in})", $uuids ) );
+            if ( microtime( true ) >= $deadline ) return true;
+        } while ( count( $uuids ) === $batch );
+        do {
+            $updated = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$this->events} SET payload='{}' WHERE status='completed' AND payload<>'{}' LIMIT %d", $batch ) );
+            if ( $updated === $batch && microtime( true ) >= $deadline ) return true;
+        } while ( $updated === $batch );
+        return false;
+    }
+
+    /** Rebuilds both tables so InnoDB returns the space freed by prune() to the filesystem. */
+    public function optimize(): void { global $wpdb; $wpdb->query( "OPTIMIZE TABLE {$this->events}, {$this->deliveries}" ); }
 
     public function add_delivery( string $event_uuid, string $store_uuid ): void {
         global $wpdb;
