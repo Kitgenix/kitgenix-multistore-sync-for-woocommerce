@@ -1,0 +1,10 @@
+# Keep development files out of git archive / release ZIPs (mirrors .distignore).
+/.github export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore
+/.distignore export-ignore
+/.editorconfig export-ignore
+/ROADMAP.md export-ignore
+/YOUTUBE-SCRIPT.md export-ignore
+/DOCUMENTATION.md export-ignore
+/docs export-ignore

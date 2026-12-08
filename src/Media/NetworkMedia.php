@@ -18,21 +18,57 @@ final class NetworkMedia {
         $data = is_array( $asset ) ? $asset : array( 'url' => (string) $asset );
         $url = esc_url_raw( (string) ( $data['url'] ?? '' ) );
         if ( ! $url || ! Environment::validate_store_url( $url ) ) return 0;
-        $existing = $this->existing( $url );
-        if ( $existing ) { $this->apply_metadata( $existing, $data ); return $existing; }
-        if ( 'shared_remote' === $this->settings->get( 'media_mode', 'local_copy' ) ) return $this->create_remote_attachment( $url, $post_id, $data );
-        return $this->sideload( $url, $post_id, $data );
+        return $this->with_url_lock( $url, function () use ( $url, $post_id, $data ) {
+            $existing = $this->existing( $url );
+            if ( $existing ) { $this->apply_metadata( $existing, $data ); return $existing; }
+            if ( 'shared_remote' === $this->settings->get( 'media_mode', 'local_copy' ) ) return $this->create_remote_attachment( $url, $post_id, $data );
+            return $this->sideload( $url, $post_id, $data );
+        } );
     }
 
-    public function attachment_url( string|false $url, int|string $attachment_id ): string|false {
-        $attachment_id = (int) $attachment_id;
+    /**
+     * Separate incoming deliveries (one per HTTP request) can share a source
+     * image - a common banner/logo reused across several products is the
+     * typical case - and land close enough together that one worker's
+     * existing() check runs before another worker's wp_insert_attachment()
+     * for the same URL has committed, so both proceed to create their own
+     * attachment. A MySQL named lock serializes the check-then-create across
+     * PHP processes without needing a persistent object cache; it is scoped
+     * to this URL only, so unrelated imports never wait on each other.
+     */
+    private function with_url_lock( string $url, callable $callback ): int {
+        global $wpdb;
+        // MySQL caps user-level lock names at 64 characters (GET_LOCK() errors
+        // and returns NULL beyond that), and lock names are server-wide, so the
+        // name is a short fixed prefix plus a hash that also covers this site's
+        // table prefix - 11 + 32 = 43 characters, well under the limit.
+        $name = 'kgms_media_' . md5( $wpdb->prefix . '|' . $url );
+        $acquired = '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 15)', $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A MySQL named lock; it must reach the server and cannot be cached.
+        if ( ! $acquired ) $this->logger->warning( 'Media import lock not acquired within timeout; proceeding without it.', array( 'url' => $url ) );
+        try {
+            return (int) $callback();
+        } finally {
+            if ( $acquired ) $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Releases the named lock taken above.
+        }
+    }
+
+    /**
+     * Filter callbacks are typed loosely on purpose: other plugins (and
+     * WooCommerce itself - e.g. the Store API passing a WP_Error for a
+     * category whose thumbnail ID is invalid) can hand these core filters
+     * values outside their documented types, and a strict signature would
+     * turn that into a fatal TypeError for the whole request. Anything that
+     * isn't a usable attachment ID is passed straight through untouched.
+     */
+    public function attachment_url( mixed $url, mixed $attachment_id = 0 ): mixed {
+        $attachment_id = self::attachment_id( $attachment_id );
         if ( ! $attachment_id ) return $url;
         $remote = (string) get_post_meta( $attachment_id, '_kitgenix_multistore_sync_for_woocommerce_remote_media_url', true );
         return $remote ?: $url;
     }
 
-    public function attachment_src( array|false $image, int|string $attachment_id, string|array|int $size, bool $icon ): array|false {
-        $attachment_id = (int) $attachment_id;
+    public function attachment_src( mixed $image, mixed $attachment_id = 0, mixed $size = 'thumbnail', mixed $icon = false ): mixed {
+        $attachment_id = self::attachment_id( $attachment_id );
         if ( ! $attachment_id ) return $image;
         $remote = (string) get_post_meta( $attachment_id, '_kitgenix_multistore_sync_for_woocommerce_remote_media_url', true );
         if ( ! $remote ) return $image;
@@ -41,10 +77,16 @@ final class NetworkMedia {
         return array( $remote, $width, $height, false );
     }
 
-    public function disable_remote_srcset( array|false $sources, array $size_array, string $image_src, array $image_meta, int|string $attachment_id ): array|false {
-        $attachment_id = (int) $attachment_id;
+    public function disable_remote_srcset( mixed $sources, mixed $size_array = array(), mixed $image_src = '', mixed $image_meta = array(), mixed $attachment_id = 0 ): mixed {
+        $attachment_id = self::attachment_id( $attachment_id );
         if ( ! $attachment_id ) return $sources;
         return get_post_meta( $attachment_id, '_kitgenix_multistore_sync_for_woocommerce_remote_media_url', true ) ? false : $sources;
+    }
+
+    private static function attachment_id( mixed $value ): int {
+        if ( is_int( $value ) ) return max( 0, $value );
+        if ( is_string( $value ) && ctype_digit( $value ) ) return (int) $value;
+        return 0;
     }
 
     private function existing( string $url ): int {

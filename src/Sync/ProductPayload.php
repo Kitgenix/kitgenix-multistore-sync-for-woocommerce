@@ -23,6 +23,9 @@ final class ProductPayload {
             'short_description' => $product->get_short_description(),
             'sku' => $product->get_sku(),
             'global_unique_id' => method_exists( $product, 'get_global_unique_id' ) ? $product->get_global_unique_id() : '',
+            // Native MPN (WooCommerce 11.4+). Sent only when supported, so a store on an older
+            // WooCommerce never blanks the MPN on stores that have it.
+            ...( method_exists( $product, 'get_mpn' ) ? array( 'mpn' => $product->get_mpn() ) : array() ),
             'regular_price' => $product->get_regular_price(),
             'sale_price' => $product->get_sale_price(),
             'date_on_sale_from' => $product->get_date_on_sale_from() ? $product->get_date_on_sale_from()->date( 'c' ) : null,
@@ -57,7 +60,7 @@ final class ProductPayload {
     private function variation( \WC_Product_Variation $v ): array {
         $n = $this->mappings->network_id( 'variation', $v->get_id(), (string) $v->get_sku() );
         return array(
-            'network_id' => $n, 'sku' => $v->get_sku(), 'global_unique_id' => method_exists( $v, 'get_global_unique_id' ) ? $v->get_global_unique_id() : '', 'status' => $v->get_status(),
+            'network_id' => $n, 'sku' => $v->get_sku(), 'global_unique_id' => method_exists( $v, 'get_global_unique_id' ) ? $v->get_global_unique_id() : '', ...( method_exists( $v, 'get_mpn' ) ? array( 'mpn' => $v->get_mpn() ) : array() ), 'status' => $v->get_status(),
             'regular_price' => $v->get_regular_price(), 'sale_price' => $v->get_sale_price(),
             'date_on_sale_from' => $v->get_date_on_sale_from() ? $v->get_date_on_sale_from()->date( 'c' ) : null, 'date_on_sale_to' => $v->get_date_on_sale_to() ? $v->get_date_on_sale_to()->date( 'c' ) : null,
             'tax_class' => $v->get_tax_class(), 'manage_stock' => $v->get_manage_stock(), 'stock_quantity' => $v->get_stock_quantity(), 'stock_status' => $v->get_stock_status(),

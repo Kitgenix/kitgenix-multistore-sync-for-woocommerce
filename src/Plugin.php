@@ -60,7 +60,7 @@ final class Plugin {
         $access = new Access( $settings ); $media = new NetworkMedia( $settings, $logger ); $integrations = new Registry( $logger, $settings ); $import_bridge = new ImportBridge( $settings ); $native = new NativeNetwork( $stores, $settings, $logger );
         $client = new Client( $stores, $logger ); $policy = new StorePolicy( $settings, $mappings );
         $queue = new Queue( $events, $conflicts, $stores, $client, $mappings, $logger, $settings, $policy ); $dispatcher = new Dispatcher( $events, $stores, $queue, $settings, $logger );
-        $payload = new ProductPayload( $mappings, $settings ); $applier = new ProductApplier( $mappings, $settings, $logger, $media );
+        $payload = new ProductPayload( $mappings, $settings ); $applier = new ProductApplier( $mappings, $settings, $logger, $media, $stores );
         $inventory_sync = new InventorySync( $inventory, $mappings, $dispatcher, $stores, $client, $logger, $settings );
         $product_sync = new ProductSync( $mappings, $payload, $dispatcher, $inventory_sync, $settings, $logger );
         $order_importer = new OrderImporter( $mappings, $settings, $logger ); $order_numbers = new OrderNumbers( $settings, $stores, $client, $logger );

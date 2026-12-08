@@ -32,7 +32,26 @@ final class EventProcessor {
                 default=>new \WP_Error('kitgenix_multistore_sync_for_woocommerce_event_type','Unsupported event type: '.$type,array('status'=>400)),
             };
         }catch(\Throwable$e){$result=new \WP_Error('kitgenix_multistore_sync_for_woocommerce_event_exception',$e->getMessage(),array('status'=>500));}
-        if(is_wp_error($result)){$this->events->mark_event($uuid,'failed');$this->conflicts->record($uuid,(string)$event['entity_type'],(string)$event['network_id'],$authenticated_source,$result->get_error_code(),$result->get_error_message(),$payload);$this->logger->error('Incoming network event failed.',array('event'=>$uuid,'type'=>$type,'error'=>$result->get_error_message()));return$result;}
+        if(is_wp_error($result)){
+            $this->events->mark_event($uuid,'failed');
+            $this->conflicts->record($uuid,(string)$event['entity_type'],(string)$event['network_id'],$authenticated_source,$result->get_error_code(),$result->get_error_message(),$payload);
+            // 'code' here must stay the WP_Error code - it is what the admin Log's
+            // Category column looks up in ErrorCatalog (was previously omitted entirely,
+            // so these rows always showed a blank category there even though the
+            // Conflicts screen already knew it from its own conflict_type column).
+            // network_id/entity_type let the Log resolve this to an actual local
+            // product/coupon when one exists; name/sku/coupon_code/author are carried
+            // too since a "mapping missing" failure means that resolution will, by
+            // definition, find nothing - without these the Log could only ever show the
+            // opaque network ID for exactly the failures where identifying the item
+            // matters most.
+            $this->logger->error('Incoming network event failed.',array(
+                'event'=>$uuid,'type'=>$type,'error'=>$result->get_error_message(),'code'=>$result->get_error_code(),
+                'network_id'=>(string)$event['network_id'],'entity_type'=>(string)$event['entity_type'],
+                'name'=>$payload['name']??null,'sku'=>$payload['sku']??null,'coupon_code'=>$payload['code']??null,'author'=>$payload['author']??null,
+            ));
+            return$result;
+        }
         $this->events->mark_event($uuid,'completed');$this->conflicts->resolve_for_event($uuid,$authenticated_source);
         // Reuses the single log row this event already produced (no added log volume) to carry
         // the applied outcome - e.g. unchanged/skipped=older_revision - so a repeated identical

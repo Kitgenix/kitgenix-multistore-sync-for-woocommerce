@@ -38,6 +38,33 @@ final class Auth {
 
     private function reject( string $code, string $message, string $store_uuid, \WP_REST_Request $request ): \WP_Error {
         $recoverable = ErrorCatalog::is_recoverable( $code );
+
+        // The same recoverable rejection (replay/clock-skew, a scan hitting an unpaired
+        // store, etc.) can repeat rapidly from one peer - e.g. a retried delivery, or a
+        // misconfigured/offline store being hit by its own retry backoff. Logging every
+        // single occurrence as its own row was the real driver behind both the Activity
+        // Log "constantly" showing this message and the logs table growing large on its
+        // own. Write the first occurrence immediately, then collapse further repeats of
+        // the same store+code into one periodic summary instead of one row per attempt.
+        $throttle_key = 'kitgenix_multistore_sync_for_woocommerce_auth_reject_' . md5( $store_uuid . '|' . $code );
+        $seen = (int) get_transient( $throttle_key );
+        set_transient( $throttle_key, $seen + 1, 5 * MINUTE_IN_SECONDS );
+        if ( $seen > 0 ) {
+            if ( 0 === $seen % 50 ) {
+                $this->logger->log(
+                    $recoverable ? 'warning' : 'error',
+                    'Rejected incoming Kitgenix REST request: ' . $message,
+                    array(
+                        'code'      => $code,
+                        'store'     => $store_uuid,
+                        'route'     => $request->get_route(),
+                        'repeated'  => $seen + 1,
+                    )
+                );
+            }
+            return new \WP_Error( $code, $message, array( 'status' => 'kitgenix_multistore_sync_for_woocommerce_auth_replay' === $code ? 409 : 401 ) );
+        }
+
         $this->logger->log(
             $recoverable ? 'warning' : 'error',
             'Rejected incoming Kitgenix REST request: ' . $message,

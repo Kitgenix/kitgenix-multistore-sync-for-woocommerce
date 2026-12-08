@@ -56,9 +56,13 @@ final class CouponSync {
         $network=sanitize_text_field((string)($p['network_id']??''));$code=wc_format_coupon_code((string)($p['code']??''));if(!$network||!$code)return new \WP_Error('kitgenix_multistore_sync_for_woocommerce_coupon_payload','Invalid coupon payload.');
         $id=$this->mappings->local_id($network,'coupon');$existing=(int)wc_get_coupon_id_by_code($code);
         if($existing&&$existing!==$id){
-            // Never silently overwrite a store's own coupon that happens to share the code.
+            // Coupon-assisted linking (on by default, mirrors SKU-assisted product linking):
+            // a pre-existing local coupon with the same code is adopted into the network
+            // mapping instead of being treated as a hard conflict, so the two are joined
+            // rather than the sync being rejected outright.
             $owner=(string)get_post_meta($existing,'_kitgenix_multistore_sync_for_woocommerce_network_id',true);
-            if($owner!==$network&&!apply_filters('kitgenix_multistore/coupon/adopt_existing_code',false,$existing,$p)){
+            $adopt_by_default='yes'===$this->settings->get('coupon_assisted_linking','yes');
+            if($owner!==$network&&!apply_filters('kitgenix_multistore/coupon/adopt_existing_code',$adopt_by_default,$existing,$p)){
                 return new \WP_Error('kitgenix_multistore_sync_for_woocommerce_coupon_code_conflict',sprintf('A local coupon with the code "%s" already exists on this store and is not linked to the network coupon. Rename or delete the local coupon, then re-save the coupon on the control store.',$code),array('status'=>422));
             }
             if(!$id)$id=$existing;

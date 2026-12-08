@@ -35,7 +35,7 @@ final class Admin {
     public function __construct(private Plugin$plugin){}
     public function hooks():void{
         add_action('admin_menu',array($this,'menu'),20);add_action('admin_enqueue_scripts',array($this,'assets'));add_filter('plugin_action_links_'.KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_BASENAME,array($this,'links'));
-        foreach(array('save_settings','factory_reset','generate_pair','connect_store','delete_store','sync_product','create_automation','delete_automation','remote_order_status','migrate_woomultistore','retry_delivery','create_store_group','delete_store_group','save_store_pricing_rules','save_store_policies','toggle_store','export_orders','bulk_order_status','resolve_conflict','remote_order_note','remote_order_refund','index_orders','bulk_job_start','bulk_job_pause','bulk_job_resume','bulk_job_stop','clear_logs')as$a){add_action('admin_post_kitgenix_multistore_sync_for_woocommerce_'.$a,array($this,$a));}
+        foreach(array('save_settings','factory_reset','generate_pair','connect_store','delete_store','sync_product','create_automation','delete_automation','remote_order_status','migrate_woomultistore','retry_delivery','create_store_group','delete_store_group','save_store_pricing_rules','save_store_policies','toggle_store','export_orders','bulk_order_status','resolve_conflict','remote_order_note','remote_order_refund','index_orders','bulk_job_start','bulk_job_pause','bulk_job_resume','bulk_job_stop','clear_logs','optimize_tables','cancel_delivery','reset_maintenance')as$a){add_action('admin_post_kitgenix_multistore_sync_for_woocommerce_'.$a,array($this,$a));}
         add_action('wp_ajax_kitgenix_multistore_sync_for_woocommerce_bulk_job_poll',array($this,'bulk_job_poll'));
     }
     public function menu():void{add_submenu_page('kitgenix','Kitgenix MultiStore','MultiStore',Access::CAP,'kitgenix-multistore-sync-for-woocommerce',array($this,'render'));}
@@ -43,7 +43,7 @@ final class Admin {
         wp_register_style('kitgenix-hub',KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_URL.'assets/css/kitgenix-hub.css',array(),KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_VERSION);
         wp_register_style('kitgenix-multistore-sync-for-woocommerce-admin-ui',KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_URL.'assets/css/kitgenix-admin-ui.css',array('kitgenix-hub'),KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_VERSION);
         wp_register_style('kitgenix-multistore-sync-for-woocommerce-admin',KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_URL.'assets/css/admin.css',array('kitgenix-multistore-sync-for-woocommerce-admin-ui'),KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_VERSION);
-        $is_kitgenix_page=str_contains($hook,'kitgenix');
+        $is_kitgenix_page=str_ends_with($hook,'_page_kitgenix-multistore-sync-for-woocommerce');
         $post_type=(string)($_GET['post_type']??(!empty($_GET['post'])?get_post_type((int)$_GET['post']):''));
         $is_product_screen=in_array($hook,array('edit.php','post.php','post-new.php'),true)&&'product'===$post_type;
         if(!$is_kitgenix_page&&!$is_product_screen)return;
@@ -87,7 +87,7 @@ final class Admin {
         echo '</div>';
         echo '</div>';
         $notice=sanitize_text_field($_GET['kitgenix_multistore_sync_for_woocommerce_notice']??'');if($notice){echo '<div class="kitgenix-settings-layout"><div class="kitgenix-notice kitgenix-notice-success" role="status"><span class="kitgenix-notice-icon" aria-hidden="true">'.$this->icon('success').'</span><div class="kitgenix-notice-body"><p class="kitgenix-notice-text">'.esc_html($notice).'</p></div></div></div>';}
-        echo '<div class="kitgenix-settings-layout"><div class="kitgenix-settings-content" id="kitgenix-settings-content" tabindex="-1"><main class="kitgenix-multistore-sync-for-woocommerce-content">';$method='view_'.$view;$this->{$method}();echo '</main></div>';$this->render_sidebar($view);echo '</div></div>';}
+        echo '<div class="kitgenix-settings-layout"><div class="kitgenix-settings-content" id="kitgenix-settings-content" tabindex="-1"><main class="kitgenix-multistore-sync-for-woocommerce-content">';$method='view_'.$view;$this->{$method}();if('support'===$view){echo '<div class="kitgenix-help-links">';$this->render_sidebar($view);echo '</div>';}echo '</main></div>';echo '</div></div>';}
     private function render_sidebar(string$view=''):void{
         $social_base=KITGENIX_MULTISTORE_SYNC_FOR_WOOCOMMERCE_URL.'assets/images/social-media/';
         echo '<aside class="kitgenix-settings-sidebar" aria-label="'.esc_attr__('Help and links','kitgenix-multistore-sync-for-woocommerce').'">';
@@ -151,27 +151,27 @@ final class Admin {
         $icon_integrations='<svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 4v3M13 4v3M5.5 7h9v2.5a4.5 4.5 0 0 1-9 0V7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M10 14v3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg>';
         $icon_doctor='<svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 10h3l1.5-4 2.5 8 2-6 1.5 2h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
 
-        $flat_item($link('dashboard'),'Dashboard');
-        $flat_item($link('stores'),'Stores');
-        $dropdown('Catalog',array('products','inventory','coupons'),array(
-            $submenu_item($link('products'),$icon_products,'Products','Network products with stable UUID mappings'),
-            $submenu_item($link('inventory'),$icon_inventory,'Inventory','Authoritative stock levels across every store'),
-            $submenu_item($link('coupons'),$icon_coupons,'Coupons','Coupons synchronised from the control store'),
+        $flat_item($link('dashboard'),__('Dashboard','kitgenix-multistore-sync-for-woocommerce'));
+        $flat_item($link('stores'),__('Stores','kitgenix-multistore-sync-for-woocommerce'));
+        $dropdown(__('Catalog','kitgenix-multistore-sync-for-woocommerce'),array('products','inventory','coupons'),array(
+            $submenu_item($link('products'),$icon_products,__('Products','kitgenix-multistore-sync-for-woocommerce'),__('Network products with stable UUID mappings','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('inventory'),$icon_inventory,__('Inventory','kitgenix-multistore-sync-for-woocommerce'),__('Authoritative stock levels across every store','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('coupons'),$icon_coupons,__('Coupons','kitgenix-multistore-sync-for-woocommerce'),__('Coupons synchronised from the control store','kitgenix-multistore-sync-for-woocommerce')),
         ));
-        $dropdown('Sales',array('orders','customers','analytics'),array(
-            $submenu_item($link('orders'),$icon_orders,'Orders','Search, export and manage orders network-wide'),
-            $submenu_item($link('customers'),$icon_customers,'Customers','Unique customer records across connected stores'),
-            $submenu_item($link('analytics'),$icon_analytics,'Analytics','30-day network sales, split by currency'),
+        $dropdown(__('Sales','kitgenix-multistore-sync-for-woocommerce'),array('orders','customers','analytics'),array(
+            $submenu_item($link('orders'),$icon_orders,__('Orders','kitgenix-multistore-sync-for-woocommerce'),__('Search, export and manage orders network-wide','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('customers'),$icon_customers,__('Customers','kitgenix-multistore-sync-for-woocommerce'),__('Unique customer records across connected stores','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('analytics'),$icon_analytics,__('Analytics','kitgenix-multistore-sync-for-woocommerce'),__('30-day network sales, split by currency','kitgenix-multistore-sync-for-woocommerce')),
         ));
-        $dropdown('Sync',array('sync','automations','integrations','doctor'),array(
-            $submenu_item($link('sync'),$icon_sync,'Sync Centre','Events, deliveries and open conflicts'),
-            $submenu_item($link('automations'),$icon_automations,'Automations','Rules that react to stock and order changes'),
-            $submenu_item($link('integrations'),$icon_integrations,'Integrations','Adapter status for WooCommerce and extensions'),
-            $submenu_item($link('doctor'),$icon_doctor,'Network Doctor','Diagnose connectivity and delivery health'),
+        $dropdown(__('Sync','kitgenix-multistore-sync-for-woocommerce'),array('sync','automations','integrations','doctor'),array(
+            $submenu_item($link('sync'),$icon_sync,__('Sync Centre','kitgenix-multistore-sync-for-woocommerce'),__('Events, deliveries and open conflicts','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('automations'),$icon_automations,__('Automations','kitgenix-multistore-sync-for-woocommerce'),__('Rules that react to stock and order changes','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('integrations'),$icon_integrations,__('Integrations','kitgenix-multistore-sync-for-woocommerce'),__('Adapter status for WooCommerce and extensions','kitgenix-multistore-sync-for-woocommerce')),
+            $submenu_item($link('doctor'),$icon_doctor,__('Network Doctor','kitgenix-multistore-sync-for-woocommerce'),__('Diagnose connectivity and delivery health','kitgenix-multistore-sync-for-woocommerce')),
         ));
-        $flat_item($link('settings'),'Settings');
+        $flat_item($link('settings'),__('Settings','kitgenix-multistore-sync-for-woocommerce'));
         $flat_item($link('logs'),__('Log','kitgenix-multistore-sync-for-woocommerce'));
-        $flat_item($link('support'),__('Support','kitgenix-multistore-sync-for-woocommerce'));
+        $flat_item($link('support'),__('Help','kitgenix-multistore-sync-for-woocommerce'));
     }
 
     /* ─────────────────────────────────────────────────────────────────
@@ -348,8 +348,10 @@ final class Admin {
     }
 
     private function view_products():void{
-        $rows=$this->plugin->get('mappings')->for_store(Uuid::site(),'product',100);
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('box').'</span><div class="kitgenix-card-head-text"><h2>Network products</h2><p>Products use stable network IDs rather than WordPress post IDs or SKU alone.</p></div></div><div class="kitgenix-card-head-actions"><a class="button" href="'.esc_url(admin_url('edit.php?post_type=product')).'">Open WooCommerce products</a> <a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=sync#kitgenix-bulk-operations')).'">Bulk sync all products &rarr;</a></div></div><div class="kitgenix-card-body">';
+        $per_page=50;$page=max(1,(int)($_GET['paged']??1));
+        $total=$this->plugin->get('mappings')->count('product');
+        $rows=$this->plugin->get('mappings')->for_store(Uuid::site(),'product',$per_page,($page-1)*$per_page);
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('box').'</span><div class="kitgenix-card-head-text"><h2>Network products</h2><p>Products use stable network IDs rather than WordPress post IDs or SKU alone. '.esc_html((string)$total).' total.</p></div></div><div class="kitgenix-card-head-actions"><a class="button" href="'.esc_url(admin_url('edit.php?post_type=product')).'">Open WooCommerce products</a> <a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=sync#kitgenix-bulk-operations')).'">Bulk sync all products &rarr;</a></div></div><div class="kitgenix-card-body">';
         $has_rows=false;
         ob_start();
         echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Product</th><th>SKU</th><th>Network ID</th><th>Revision</th><th class="kitgenix-table-actions-col">Action</th></tr></thead><tbody>';
@@ -359,18 +361,139 @@ final class Admin {
         }
         echo '</tbody></table></div>';
         $table_html=ob_get_clean();
-        if($has_rows)echo $table_html;
+        if($has_rows){
+            echo $table_html;
+            $this->pagination($page,(int)ceil($total/$per_page));
+        }
         else echo '<div class="kitgenix-empty-state"><span class="kitgenix-empty-state-icon" aria-hidden="true">'.$this->icon('box').'</span><h3 class="kitgenix-empty-state-title">No network products yet</h3><p class="kitgenix-empty-state-desc">Products gain a stable network ID the first time they are synchronised.</p></div>';
         echo '</div></div>';
     }
 
+    /** Shared pagination control for admin tables that list more than one page's worth of rows. */
+    private function pagination(int $current,int $total_pages,string $arg='paged'):void{
+        if($total_pages<=1)return;
+        echo '<div class="kitgenix-multistore-sync-for-woocommerce-pagination">'.wp_kses_post(paginate_links(array('base'=>add_query_arg($arg,'%#%'),'format'=>'','current'=>$current,'total'=>$total_pages,'type'=>'plain'))).'</div>';
+    }
+
+    /**
+     * Resolves a network ID to the locally-linked WooCommerce product, variation or
+     * coupon's edit link and name, when one exists on this store. Used everywhere the
+     * UI would otherwise only ever show an opaque network UUID - Inventory, the Sync
+     * Centre's events/deliveries/conflicts, and the Log - so an entry is identifiable
+     * at a glance instead of requiring a database lookup to find out what it is about.
+     */
+    private function resolve_network_label(string $network_id,string $entity_type=''):string{
+        if(!$network_id||!wp_is_uuid($network_id))return'';
+        $mappings=$this->plugin->get('mappings');
+        $types=in_array($entity_type,array('product','variation','coupon'),true)?array($entity_type):array('product','variation','coupon');
+        foreach($types as$type){
+            $id=$mappings->local_id($network_id,$type);
+            if(!$id)continue;
+            $edit=get_edit_post_link($id);
+            if(!$edit)continue;
+            if('coupon'===$type){
+                $title=get_the_title($id);if(!$title)continue;
+                return '<a href="'.esc_url($edit).'"><strong>'.esc_html($title).'</strong></a>';
+            }
+            $p=wc_get_product($id);if(!$p)continue;
+            return '<a href="'.esc_url($edit).'"><strong>'.esc_html($p->get_name()).'</strong></a>';
+        }
+        return'';
+    }
+
+    /** Combines resolve_network_label() with the truncated-UUID fallback so a cell always shows something. */
+    private function network_cell(string $network_id,string $entity_type=''):string{
+        $code='<code>'.esc_html($network_id?substr($network_id,0,13).'…':'–').'</code>';
+        $label=$this->resolve_network_label($network_id,$entity_type);
+        return $label?$label.'<br>'.$code:$code;
+    }
+
+    /**
+     * Pulls an identifying label straight out of an event/conflict payload - the
+     * product name, coupon code, SKU, or review author/excerpt it carried at the
+     * time it was sent. This is the only thing available for a genuine "mapping
+     * missing" conflict: by definition nothing local exists for resolve_network_label()
+     * to find, so without this a row like that could only ever show an opaque UUID.
+     */
+    private function payload_hint(array $payload,string $entity_type=''):string{
+        if(!empty($payload['name'])&&is_string($payload['name']))return '<strong>'.esc_html($payload['name']).'</strong>';
+        if(('review'===$entity_type||!empty($payload['author']))&&!empty($payload['author'])&&is_string($payload['author'])){
+            $excerpt=!empty($payload['content'])&&is_string($payload['content'])?wp_html_excerpt(wp_strip_all_tags((string)$payload['content']),60,'…'):'';
+            /* translators: %s: the review author's name */
+            $label=sprintf(esc_html__('Review by %s','kitgenix-multistore-sync-for-woocommerce'),esc_html($payload['author']));
+            return $excerpt?$label.'<br><span class="kitgenix-setting-row-desc" style="margin:0">"'.esc_html($excerpt).'"</span>':$label;
+        }
+        if(!empty($payload['code'])&&is_string($payload['code']))return '<code>'.esc_html($payload['code']).'</code>';
+        if(!empty($payload['sku'])&&is_string($payload['sku']))return esc_html__('SKU:','kitgenix-multistore-sync-for-woocommerce').' <code>'.esc_html($payload['sku']).'</code>';
+        return'';
+    }
+
+    /**
+     * Like network_cell(), but falls back to payload_hint() when nothing local
+     * resolves - i.e. exactly a "mapping missing" row, which otherwise showed only
+     * the conflict type and a truncated UUID with no way to tell what it was about.
+     */
+    private function identify_cell(string $network_id,string $entity_type,array $payload):string{
+        $code='<code>'.esc_html($network_id?substr($network_id,0,13).'…':'–').'</code>';
+        $label=$this->resolve_network_label($network_id,$entity_type);
+        if($label)return $label.'<br>'.$code;
+        $hint=$this->payload_hint($payload,$entity_type);
+        return $hint?$hint.'<br>'.$code:$code;
+    }
+
+    /**
+     * Data+index byte size of this plugin's own tables, the same figures a host's
+     * database tool would show, so an admin who reported a multi-gigabyte table can
+     * see the plugin's own retention/prune controls actually moving that number
+     * instead of taking it on faith.
+     *
+     * Uses SHOW TABLE STATUS per table rather than a single information_schema.TABLES
+     * query: on some hosts the latter silently returns zero rows (restricted
+     * information_schema visibility for the DB user, or a security plugin/WAF rule
+     * that blocks any query containing the literal string "information_schema" as a
+     * SQL-injection heuristic), which is indistinguishable from "this table is
+     * genuinely empty" and was showing every table as 0 B regardless of its real
+     * size. SHOW TABLE STATUS reads the same InnoDB metadata without that string.
+     *
+     * @param array<int,string> $names Short table-name suffixes, e.g. 'events', 'logs'.
+     * @return array<string,array{data:int,index:int}>
+     */
+    private function table_sizes(array $names):array{
+        global $wpdb;
+        $out=array();
+        foreach($names as$n){
+            $table=$wpdb->prefix.'kitgenix_multistore_sync_for_woocommerce_'.$n;
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- LIKE needs the raw table name as its pattern; $wpdb->prepare()'s own %s placeholder below supplies it as an escaped, quoted value, not interpolated into the SQL string.
+            $row=$wpdb->get_row($wpdb->prepare("SHOW TABLE STATUS LIKE %s",$table),ARRAY_A); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live size of the plugin's own tables for the admin status screen; caching would show stale sizes.
+            if($row)$out[$n]=array('data'=>(int)($row['Data_length']??0),'index'=>(int)($row['Index_length']??0));
+        }
+        return $out;
+    }
+
+    private function format_bytes(int $bytes):string{
+        if($bytes>=1073741824)return number_format_i18n($bytes/1073741824,2).' GB';
+        if($bytes>=1048576)return number_format_i18n($bytes/1048576,1).' MB';
+        if($bytes>=1024)return number_format_i18n($bytes/1024,1).' KB';
+        return $bytes.' B';
+    }
+
+    private function format_duration(int $hours):string{
+        if($hours%8760===0)return $hours/8760===1?'1 year':(string)($hours/8760).' years';
+        if($hours%730===0)return $hours/730===1?'1 month':(string)($hours/730).' months'; // 730h/month keeps this consistent with the 4380h ("6 months") preset below, without colliding with the 720h ("30 days") one.
+        if($hours%24===0)return $hours/24===1?'1 day':(string)($hours/24).' days';
+        return $hours===1?'1 hour':$hours.' hours';
+    }
+
     private function view_inventory():void{
-        $rows=$this->plugin->get('inventory')->all(100);
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('box').'</span><div class="kitgenix-card-head-text"><h2>Authoritative inventory</h2><p>The control store maintains a revisioned inventory state and repairs drift automatically every hour in the background. Run it on demand – with progress and an optional dry run – from Bulk Operations in the Sync Centre.</p></div></div><div class="kitgenix-card-head-actions"><a class="button" href="'.esc_url(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=sync#kitgenix-bulk-operations')).'">Reconcile now &rarr;</a></div></div><div class="kitgenix-card-body">';
+        $per_page=50;$page=max(1,(int)($_GET['paged']??1));
+        $total=$this->plugin->get('inventory')->count();
+        $rows=$this->plugin->get('inventory')->all($per_page,($page-1)*$per_page);
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('box').'</span><div class="kitgenix-card-head-text"><h2>Authoritative inventory</h2><p>The control store maintains a revisioned inventory state and repairs drift automatically every hour in the background. Run it on demand – with progress and an optional dry run – from Bulk Operations in the Sync Centre. '.esc_html((string)$total).' total.</p></div></div><div class="kitgenix-card-head-actions"><a class="button" href="'.esc_url(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=sync#kitgenix-bulk-operations')).'">Reconcile now &rarr;</a></div></div><div class="kitgenix-card-body">';
         if($rows){
-            echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Network ID</th><th>Quantity</th><th>Status</th><th>Revision</th><th>Source</th><th>Updated</th></tr></thead><tbody>';
-            foreach($rows as$r)echo '<tr><td><code>'.esc_html($r['network_id']).'</code></td><td><strong>'.esc_html(null===$r['quantity']?'–':wc_format_localized_decimal($r['quantity'])).'</strong></td><td>'.esc_html($r['stock_status']).'</td><td>'.esc_html($r['revision']).'</td><td><code>'.esc_html(substr($r['source_store_uuid'],0,8)).'…</code></td><td>'.esc_html($r['updated_at']).'</td></tr>';
+            echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Product</th><th>Quantity</th><th>Status</th><th>Revision</th><th>Source</th><th>Updated</th></tr></thead><tbody>';
+            foreach($rows as$r)echo '<tr><td>'.$this->network_cell($r['network_id']).'</td><td><strong>'.esc_html(null===$r['quantity']?'–':wc_format_localized_decimal($r['quantity'])).'</strong></td><td>'.esc_html($r['stock_status']).'</td><td>'.esc_html($r['revision']).'</td><td><code>'.esc_html(substr($r['source_store_uuid'],0,8)).'…</code></td><td>'.esc_html($r['updated_at']).'</td></tr>';
             echo '</tbody></table></div>';
+            $this->pagination($page,(int)ceil($total/$per_page));
         } else {
             echo '<div class="kitgenix-empty-state"><span class="kitgenix-empty-state-icon" aria-hidden="true">'.$this->icon('box').'</span><h3 class="kitgenix-empty-state-title">No inventory records yet</h3></div>';
         }
@@ -448,7 +571,34 @@ final class Admin {
     }
 
     private function view_coupons():void{
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('coupon').'</span><div class="kitgenix-card-head-text"><h2>Network coupons</h2><p>Core WooCommerce coupon settings created or updated on the control store are synchronised to connected stores.</p></div></div><div class="kitgenix-card-head-actions"><a class="button button-primary" href="'.esc_url(admin_url('edit.php?post_type=shop_coupon')).'">Manage coupons</a></div></div></div>';
+        $per_page=50;$page=max(1,(int)($_GET['paged']??1));
+        $total=$this->plugin->get('mappings')->count('coupon');
+        $rows=$this->plugin->get('mappings')->for_store(Uuid::site(),'coupon',$per_page,($page-1)*$per_page);
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('coupon').'</span><div class="kitgenix-card-head-text"><h2>Network coupons</h2><p>Core WooCommerce coupon settings created or updated on the control store are synchronised to connected stores. A local coupon with a matching code is linked rather than treated as a conflict when coupon-assisted linking is enabled in Settings. '.esc_html((string)$total).' total.</p></div></div><div class="kitgenix-card-head-actions"><a class="button button-primary" href="'.esc_url(admin_url('edit.php?post_type=shop_coupon')).'">Manage coupons</a></div></div><div class="kitgenix-card-body">';
+        $has_rows=false;
+        ob_start();
+        echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Coupon</th><th>Status</th><th>Discount</th><th>Network ID</th><th class="kitgenix-table-actions-col">Action</th></tr></thead><tbody>';
+        foreach($rows as$r){
+            $coupon_id=(int)$r['object_id'];$coupon=new \WC_Coupon($coupon_id);if(!$coupon->get_id())continue;$has_rows=true;
+            $edit=get_edit_post_link($coupon_id);
+            $amount=$coupon->get_amount();
+            $discount=match($coupon->get_discount_type()){'percent'=>wc_format_localized_decimal($amount).'%','fixed_product'=>wp_kses_post(wc_price($amount)).' per product',default=>wp_kses_post(wc_price($amount)),};
+            $status_badge=match($coupon->get_status()){'publish'=>'success','draft'=>'neutral',default=>'warning',};
+            echo '<tr><td><a href="'.esc_url($edit).'"><strong>'.esc_html($coupon->get_code()).'</strong></a></td><td><span class="kitgenix-badge '.$status_badge.' kitgenix-badge-dot">'.esc_html(ucfirst($coupon->get_status())).'</span></td><td>'.$discount.'</td><td><code>'.esc_html($r['network_id']).'</code></td><td><div class="kitgenix-table-actions"><a class="button" href="'.esc_url($edit).'">Edit</a></div></td></tr>';
+        }
+        echo '</tbody></table></div>';
+        $table_html=ob_get_clean();
+        if($has_rows){
+            echo $table_html;
+            $this->pagination($page,(int)ceil($total/$per_page));
+        } else {
+            $settings=$this->plugin->get('settings');
+            $hint=$settings->is_control()
+                ?'Coupons gain a stable network ID the first time they are created or saved after turning on coupon synchronisation in Settings.'
+                :'Coupons created or updated on the control store will appear here once coupon synchronisation is enabled on both stores.';
+            echo '<div class="kitgenix-empty-state"><span class="kitgenix-empty-state-icon" aria-hidden="true">'.$this->icon('coupon').'</span><h3 class="kitgenix-empty-state-title">No network coupons yet</h3><p class="kitgenix-empty-state-desc">'.esc_html($hint).'</p></div>';
+        }
+        echo '</div></div>';
     }
 
     /**
@@ -555,49 +705,93 @@ final class Admin {
             .'</div>';
     }
 
+    /**
+     * Deliveries that cannot plausibly still succeed on their own - targeting a store that no
+     * longer exists, or sitting non-terminal for over a week - surfaced for manual review rather
+     * than left to linger indefinitely. Cancelling one only stops that single store from
+     * receiving that single event; it never touches WooCommerce stock in any way.
+     *
+     * @param callable $store_label fn(string $uuid): string, already defined by the caller.
+     */
+    private function render_stuck_deliveries(callable$store_label):void{
+        $rows=$this->plugin->get('events')->stuck_deliveries(100);
+        echo '<div class="kitgenix-card" id="kitgenix-stuck-deliveries"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('warn').'</span><div class="kitgenix-card-head-text"><h2>Stuck deliveries</h2><p>A delivery whose store no longer exists, or that has not moved in over a week. These are never retried automatically once cancelled, and cancelling never changes stock.</p></div></div><div class="kitgenix-card-head-actions"><span class="kitgenix-badge '.($rows?'warning':'success').'">'.esc_html((string)count($rows)).' found</span></div></div><div class="kitgenix-card-body">';
+        if($rows){
+            echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Event age</th><th>Entity</th><th>Store</th><th>Status</th><th>Last error</th><th class="kitgenix-table-actions-col"></th></tr></thead><tbody>';
+            foreach($rows as$d){
+                $store_exists=(bool)$this->plugin->get('stores')->get((string)$d['store_uuid']);
+                $age=!empty($d['event_created_at'])?human_time_diff(strtotime((string)$d['event_created_at'].' UTC'),time()).' ago':'–';
+                echo '<tr><td>'.esc_html($age).'</td><td>'.$this->network_cell((string)($d['network_id']??''),(string)($d['entity_type']??'')).'</td><td>'.($store_exists?$store_label((string)$d['store_uuid']):'<span class="kitgenix-badge danger">Disconnected</span>').'</td><td><span class="kitgenix-badge warning kitgenix-badge-dot">'.esc_html($d['status']).'</span></td><td>'.esc_html($d['last_error']?:'–').'</td><td><div class="kitgenix-table-actions"><a class="button button-link-delete" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=kitgenix_multistore_sync_for_woocommerce_cancel_delivery&event='.rawurlencode($d['event_uuid']).'&store='.rawurlencode($d['store_uuid'])),'kitgenix_multistore_sync_for_woocommerce_cancel_delivery_'.$d['event_uuid'].'_'.$d['store_uuid'])).'" data-kitgenix-multistore-sync-for-woocommerce_confirm="Cancel this delivery? It will not be retried, and this never changes WooCommerce stock.">Cancel</a></div></td></tr>';
+            }
+            echo '</tbody></table></div>';
+        } else {
+            echo '<div class="kitgenix-empty-state"><span class="kitgenix-empty-state-icon" aria-hidden="true">'.$this->icon('success').'</span><h3 class="kitgenix-empty-state-title">No stuck deliveries</h3></div>';
+        }
+        echo '</div></div>';
+    }
+
     private function view_sync():void{
-        $events=$this->plugin->get('events')->recent(50);$deliveries=$this->plugin->get('events')->recent_deliveries(100);$conflicts=$this->plugin->get('conflicts')->recent(50,'open');
+        $per_page=50;
+        $cf_page=max(1,(int)($_GET['cf_page']??1));$ev_page=max(1,(int)($_GET['ev_page']??1));$dl_page=max(1,(int)($_GET['dl_page']??1));
+        $conflicts_total=$this->plugin->get('conflicts')->count('open');
+        $conflicts=$this->plugin->get('conflicts')->recent($per_page,'open',($cf_page-1)*$per_page);
+        $events_total=$this->plugin->get('events')->count_events();
+        $events=$this->plugin->get('events')->recent($per_page,($ev_page-1)*$per_page);
+        $deliveries_total=$this->plugin->get('events')->count_deliveries();
+        $deliveries=$this->plugin->get('events')->recent_deliveries($per_page,($dl_page-1)*$per_page);
+        $delivery_events=$this->plugin->get('events')->get_many(array_column($deliveries,'event_uuid'));
+        $stores=$this->plugin->get('stores');
+        $store_label=function(string$uuid)use($stores):string{$st=$stores->get($uuid);return $st?esc_html($st['name']):'<code>'.esc_html(substr($uuid,0,13)).'…</code>';};
 
         $this->render_bulk_operations();
         $this->render_bulk_recent();
 
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('warn').'</span><div class="kitgenix-card-head-text"><h2>Open conflicts</h2><p>Errors that need human review stay visible until resolved or ignored.</p></div></div><div class="kitgenix-card-head-actions"><span class="kitgenix-badge '.($conflicts?'warning':'success').'">'.esc_html((string)count($conflicts)).' open</span></div></div><div class="kitgenix-card-body">';
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('warn').'</span><div class="kitgenix-card-head-text"><h2>Open conflicts</h2><p>Errors that need human review stay visible until resolved or ignored.</p></div></div><div class="kitgenix-card-head-actions"><span class="kitgenix-badge '.($conflicts_total?'warning':'success').'">'.esc_html((string)$conflicts_total).' open</span></div></div><div class="kitgenix-card-body">';
         if($conflicts){
             echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Time</th><th>Type</th><th>Category</th><th>Entity</th><th>Message</th><th class="kitgenix-table-actions-col"></th></tr></thead><tbody>';
             foreach($conflicts as$c){
                 $category_note=ErrorCatalog::get_category_and_note((string)$c['conflict_type']);
                 $badge=ErrorCatalog::is_recoverable((string)$c['conflict_type'])?'warning':'danger';
-                echo '<tr><td>'.esc_html($c['created_at']).'</td><td><code>'.esc_html($c['conflict_type']).'</code></td><td><span class="kitgenix-badge '.$badge.'" title="'.esc_attr($category_note['note']).'">'.esc_html($category_note['category']).'</span></td><td>'.esc_html($c['entity_type']).'<br><code>'.esc_html(substr($c['network_id'],0,13)).'…</code></td><td>'.esc_html($c['message']).'</td><td><div class="kitgenix-table-actions"><a class="button" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=kitgenix_multistore_sync_for_woocommerce_resolve_conflict&uuid='.rawurlencode($c['conflict_uuid'])),'kitgenix_multistore_sync_for_woocommerce_resolve_conflict_'.$c['conflict_uuid'])).'">Mark resolved</a></div></td></tr>';
+                $conflict_payload=json_decode((string)($c['payload']??''),true);
+                $conflict_payload=is_array($conflict_payload)?$conflict_payload:array();
+                echo '<tr><td>'.esc_html($c['created_at']).'</td><td><code>'.esc_html($c['conflict_type']).'</code></td><td><span class="kitgenix-badge '.$badge.'" title="'.esc_attr($category_note['note']).'">'.esc_html($category_note['category']).'</span></td><td>'.$this->identify_cell((string)$c['network_id'],(string)$c['entity_type'],$conflict_payload).'</td><td>'.esc_html($c['message']).'</td><td><div class="kitgenix-table-actions"><a class="button" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=kitgenix_multistore_sync_for_woocommerce_resolve_conflict&uuid='.rawurlencode($c['conflict_uuid'])),'kitgenix_multistore_sync_for_woocommerce_resolve_conflict_'.$c['conflict_uuid'])).'">Mark resolved</a></div></td></tr>';
             }
             echo '</tbody></table></div>';
+            $this->pagination($cf_page,(int)ceil($conflicts_total/$per_page),'cf_page');
         } else {
             echo '<div class="kitgenix-empty-state"><span class="kitgenix-empty-state-icon" aria-hidden="true">'.$this->icon('success').'</span><h3 class="kitgenix-empty-state-title">No open conflicts</h3></div>';
         }
         echo '</div></div>';
 
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('clock').'</span><div class="kitgenix-card-head-text"><h2>Recent events</h2></div></div></div><div class="kitgenix-card-body">';
+        $this->render_stuck_deliveries($store_label);
+
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('clock').'</span><div class="kitgenix-card-head-text"><h2>Recent events</h2><p>'.esc_html((string)$events_total).' total.</p></div></div></div><div class="kitgenix-card-body">';
         if($events){
             echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Time</th><th>Event</th><th>Entity</th><th>Revision</th><th>Status</th></tr></thead><tbody>';
             foreach($events as$e){
                 $badge=match($e['status']){'completed'=>'success','failed'=>'danger','pending','processing','retrying'=>'warning',default=>'neutral'};
-                echo '<tr><td>'.esc_html($e['created_at']).'</td><td><strong>'.esc_html($e['event_type']).'</strong><br><code>'.esc_html(substr($e['event_uuid'],0,13)).'…</code></td><td>'.esc_html($e['entity_type']).'<br><code>'.esc_html(substr($e['network_id'],0,13)).'…</code></td><td>'.esc_html($e['revision']).'</td><td><span class="kitgenix-badge '.$badge.' kitgenix-badge-dot">'.esc_html($e['status']).'</span></td></tr>';
+                echo '<tr><td>'.esc_html($e['created_at']).'</td><td><strong>'.esc_html($e['event_type']).'</strong><br><code>'.esc_html(substr($e['event_uuid'],0,13)).'…</code></td><td>'.$this->network_cell((string)$e['network_id'],(string)$e['entity_type']).'</td><td>'.esc_html($e['revision']).'</td><td><span class="kitgenix-badge '.$badge.' kitgenix-badge-dot">'.esc_html($e['status']).'</span></td></tr>';
             }
             echo '</tbody></table></div>';
+            $this->pagination($ev_page,(int)ceil($events_total/$per_page),'ev_page');
         } else {
             echo '<div class="kitgenix-empty-state"><p class="kitgenix-empty-state-title">No events yet</p></div>';
         }
         echo '</div></div>';
 
-        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('link').'</span><div class="kitgenix-card-head-text"><h2>Deliveries</h2></div></div></div><div class="kitgenix-card-body">';
+        echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('link').'</span><div class="kitgenix-card-head-text"><h2>Deliveries</h2><p>'.esc_html((string)$deliveries_total).' total.</p></div></div></div><div class="kitgenix-card-body">';
         if($deliveries){
-            echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Event</th><th>Store</th><th>Status</th><th>Attempts</th><th>Error</th><th>Next attempt</th><th class="kitgenix-table-actions-col"></th></tr></thead><tbody>';
+            echo '<div class="kitgenix-table-wrap"><table class="kitgenix-table"><thead><tr><th>Entity</th><th>Store</th><th>Status</th><th>Attempts</th><th>Error</th><th>Next attempt</th><th class="kitgenix-table-actions-col"></th></tr></thead><tbody>';
             foreach($deliveries as$d){
                 $badge=match($d['status']){'completed'=>'success','failed'=>'danger','pending','processing','retrying'=>'warning',default=>'neutral'};
-                echo '<tr><td><code>'.esc_html(substr($d['event_uuid'],0,13)).'…</code></td><td><code>'.esc_html(substr($d['store_uuid'],0,13)).'…</code></td><td><span class="kitgenix-badge '.$badge.' kitgenix-badge-dot">'.esc_html($d['status']).'</span></td><td>'.esc_html($d['attempts']).'</td><td>'.esc_html($d['last_error']?:'–').'</td><td>'.esc_html($d['next_attempt']?:'–').'</td><td>';
+                $ev=$delivery_events[(string)$d['event_uuid']]??array();
+                $entity_cell=$ev?$this->network_cell((string)($ev['network_id']??''),(string)($ev['entity_type']??'')):'<code>'.esc_html(substr($d['event_uuid'],0,13)).'…</code>';
+                echo '<tr><td>'.$entity_cell.'</td><td>'.$store_label((string)$d['store_uuid']).'</td><td><span class="kitgenix-badge '.$badge.' kitgenix-badge-dot">'.esc_html($d['status']).'</span></td><td>'.esc_html($d['attempts']).'</td><td>'.esc_html($d['last_error']?:'–').'</td><td>'.esc_html($d['next_attempt']?:'–').'</td><td>';
                 if('failed'===$d['status'])echo '<div class="kitgenix-table-actions"><a class="button" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=kitgenix_multistore_sync_for_woocommerce_retry_delivery&event='.rawurlencode($d['event_uuid']).'&store='.rawurlencode($d['store_uuid'])),'kitgenix_multistore_sync_for_woocommerce_retry_delivery_'.$d['event_uuid'].'_'.$d['store_uuid'])).'">Retry</a></div>';
                 echo '</td></tr>';
             }
             echo '</tbody></table></div>';
+            $this->pagination($dl_page,(int)ceil($deliveries_total/$per_page),'dl_page');
         } else {
             echo '<div class="kitgenix-empty-state"><p class="kitgenix-empty-state-title">No deliveries yet</p></div>';
         }
@@ -677,20 +871,131 @@ final class Admin {
         echo '</div></div>';
     }
 
+    /**
+     * Database maintenance card: real table sizes, an exact event-status breakdown and eligible-
+     * for-pruning count (not InnoDB's row estimate), the current maintenance job's actual progress
+     * if one is running, and when the last cleanup/optimisation actually completed. The "Prune &
+     * optimize now" button only ever starts or reports this one job - see Queue::start_maintenance().
+     */
+    private function render_database_maintenance():void{
+        $queue=$this->plugin->get('queue');$events_repo=$this->plugin->get('events');
+        $sizes=$this->table_sizes(array('events','deliveries','logs'));
+        $retention_hours=$this->plugin->get('settings')->log_retention_hours();
+        $state=$queue->maintenance_state();
+        $running=in_array($state['status'],array('pruning_logs','pruning_events','optimizing'),true);
+        $status_counts=$events_repo->event_status_counts();
+        $eligible=$events_repo->eligible_prune_count($retention_hours);
+        $stuck_count=count($events_repo->stuck_deliveries(200));
+        $events_bytes=($sizes['events']['data']??0)+($sizes['events']['index']??0);
+        $events_large=$events_bytes>(300*1024*1024); // 300MB+: OPTIMIZE TABLE here can run long enough to risk a hosting execution-limit kill (see the warning below).
+
+        echo '<div class="kitgenix-card"'.($running?' data-kitgenix-maintenance-running="1"':'').'><div class="kitgenix-card-head"><div><h2 class="kitgenix-support-subheading">'.esc_html__('Database maintenance','kitgenix-multistore-sync-for-woocommerce').'</h2><p class="description">'.esc_html(sprintf(/* translators: %s: duration, e.g. "30 days" */ __('Finished sync history and log entries older than %s are removed automatically, every hour. Change this under Settings → Reliability → Log retention.','kitgenix-multistore-sync-for-woocommerce'),$this->format_duration($retention_hours))).'</p></div><div class="kitgenix-card-head-actions"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="kitgenix_multistore_sync_for_woocommerce_optimize_tables">';
+        wp_nonce_field('kitgenix_multistore_sync_for_woocommerce_optimize_tables');
+        echo '<label class="kitgenix-toggle" style="margin-right:10px;display:inline-flex;vertical-align:middle" title="'.esc_attr__('Rebuilds the tables afterwards so freed space is returned to the filesystem. Runs in the background after pruning finishes - can take minutes on a very large table, which is fine since it never ties up this page or a CDN/proxy connection.','kitgenix-multistore-sync-for-woocommerce').'"><input type="checkbox" class="kitgenix-toggle-input" name="also_optimize" value="1"><span class="kitgenix-toggle-track"><span class="kitgenix-toggle-thumb"></span></span><span class="kitgenix-toggle-label">'.esc_html__('Also optimise tables','kitgenix-multistore-sync-for-woocommerce').'</span></label>';
+        echo '<button type="submit" class="button" '.($running?'disabled':'').' title="'.esc_attr__('Deletes finished history past the retention window right now. For an already very large table, running wp kitgenix-multistore-sync-for-woocommerce prune-events --optimize via WP-CLI/SSH has no time limit at all, if you have that access - it is optional, not required.','kitgenix-multistore-sync-for-woocommerce').'">'.($running?esc_html__('Maintenance running…','kitgenix-multistore-sync-for-woocommerce'):esc_html__('Prune &amp; optimize now','kitgenix-multistore-sync-for-woocommerce')).'</button></form></div></div><div class="kitgenix-card-body">';
+
+        if($events_large&&!$running){
+            echo '<div class="kitgenix-notice kitgenix-notice-warning" role="status" style="margin-bottom:16px"><span class="kitgenix-notice-icon" aria-hidden="true">'.$this->icon('warn').'</span><div class="kitgenix-notice-body"><p class="kitgenix-notice-text">'.esc_html(sprintf(
+                /* translators: %s: current size of the events table, e.g. "350.0 MB" */
+                __('The sync events table is %s. Rebuilding a table this size with "Also optimise tables" can take a long time and may be killed by your hosting environment\'s execution limit before it finishes, leaving the job showing as running with no further progress until it auto-recovers after 30 minutes. Pruning alone (leave the checkbox off) is fast and safe to run as often as you like; if you have WP-CLI/SSH access, `wp kitgenix-multistore-sync-for-woocommerce prune-events --optimize` has no such time limit and is the more reliable way to reclaim disk space on a table this large.','kitgenix-multistore-sync-for-woocommerce'),
+                $this->format_bytes($events_bytes)
+            )).'</p></div></div>';
+        }
+
+        echo '<div class="kitgenix-stat-grid" style="margin-bottom:16px">'
+            .$this->metric('Sync events table',$this->format_bytes(($sizes['events']['data']??0)+($sizes['events']['index']??0)),$events_repo->count_events().' rows (exact)')
+            .$this->metric('Deliveries table',$this->format_bytes(($sizes['deliveries']['data']??0)+($sizes['deliveries']['index']??0)),$events_repo->count_deliveries().' rows (exact)')
+            .$this->metric('Activity log table',$this->format_bytes(($sizes['logs']['data']??0)+($sizes['logs']['index']??0)))
+            .$this->metric('Eligible for pruning now',(string)$eligible,'finished events past retention')
+            .'</div>';
+
+        echo '<div class="kitgenix-table-wrap" style="margin-bottom:16px"><table class="kitgenix-table"><thead><tr><th>'.esc_html__('Event status','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Count','kitgenix-multistore-sync-for-woocommerce').'</th></tr></thead><tbody>';
+        if($status_counts){foreach($status_counts as$status=>$count)echo '<tr><td>'.esc_html(ucfirst($status)).'</td><td>'.esc_html((string)$count).'</td></tr>';}
+        else echo '<tr><td colspan="2">'.esc_html__('No events recorded.','kitgenix-multistore-sync-for-woocommerce').'</td></tr>';
+        echo '</tbody></table></div>';
+
+        if($stuck_count>0){
+            echo '<div class="kitgenix-notice kitgenix-notice-info" role="status"><span class="kitgenix-notice-icon" aria-hidden="true">'.$this->icon('warn').'</span><div class="kitgenix-notice-body"><p class="kitgenix-notice-text">'.esc_html(sprintf(
+                /* translators: %d: number of stuck deliveries found */
+                _n('%d delivery looks stuck (its store no longer exists, or it has not moved in over a week).','%d deliveries look stuck (their store no longer exists, or they have not moved in over a week).',$stuck_count,'kitgenix-multistore-sync-for-woocommerce'),
+                $stuck_count
+            )).' <a href="'.esc_url(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=sync#kitgenix-stuck-deliveries')).'">'.esc_html__('Review in the Sync Centre','kitgenix-multistore-sync-for-woocommerce').'</a></p></div></div>';
+        }
+
+        if($state['started_at']){
+            $status_label=match($state['status']){'pruning_logs'=>'Pruning logs…','pruning_events'=>'Pruning events…','optimizing'=>'Optimising tables…','completed'=>'Completed','failed'=>'Failed',default=>ucfirst((string)$state['status'])};
+            $badge=match($state['status']){'completed'=>'success','failed'=>'danger',default=>'warning'};
+            echo '<div class="kitgenix-card" style="box-shadow:none;border:1px solid var(--kitgenix-border-color,#ddd)"><div class="kitgenix-card-body">';
+            echo '<p><strong>'.esc_html__('Last maintenance run','kitgenix-multistore-sync-for-woocommerce').':</strong> <span class="kitgenix-badge '.$badge.' kitgenix-badge-dot">'.esc_html($status_label).'</span> '.esc_html__('started','kitgenix-multistore-sync-for-woocommerce').' '.esc_html((string)$state['started_at']).' UTC, '.esc_html__('last updated','kitgenix-multistore-sync-for-woocommerce').' '.esc_html((string)$state['updated_at']).' UTC</p>';
+            echo '<p>'.esc_html(sprintf(
+                /* translators: 1: logs deleted, 2: events deleted, 3: deliveries deleted, 4: payloads compacted */
+                __('Logs deleted: %1$s · Events deleted: %2$s · Deliveries deleted: %3$s · Payloads compacted: %4$s','kitgenix-multistore-sync-for-woocommerce'),
+                number_format_i18n((int)$state['logs_deleted']),number_format_i18n((int)$state['events_deleted']),number_format_i18n((int)$state['deliveries_deleted']),number_format_i18n((int)$state['payloads_compacted'])
+            )).'</p>';
+            if(!empty($state['optimize_result'])&&is_array($state['optimize_result'])){
+                $opt=$state['optimize_result'];
+                echo '<p><strong>'.esc_html__('Table optimisation result','kitgenix-multistore-sync-for-woocommerce').':</strong> ';
+                if(!empty($opt['details'])&&is_array($opt['details'])){
+                    $parts=array();foreach($opt['details'] as$d)$parts[]=esc_html(($d['table']??'').': '.($d['message']??''));
+                    echo implode(' · ',$parts);
+                } else echo $opt['ok']?esc_html__('OK','kitgenix-multistore-sync-for-woocommerce'):esc_html((string)$opt['error']);
+                echo '</p>';
+            }
+            if('failed'===$state['status'])echo '<p class="kitgenix-notice-text" style="color:var(--kitgenix-danger,#c00)">'.esc_html($state['error']).'</p>';
+            if($running){
+                $via=match($state['scheduler']??''){'action_scheduler'=>!empty($state['action_id'])?sprintf('Action Scheduler action #%d',(int)$state['action_id']):'Action Scheduler','wp_cron'=>'WP-Cron',default=>''};
+                $diag=array(sprintf(/* translators: %s: number of background passes completed */__('Passes so far: %s','kitgenix-multistore-sync-for-woocommerce'),number_format_i18n((int)($state['steps']??0))));
+                if(!empty($state['next_run_at']))$diag[]=sprintf(/* translators: 1: UTC date/time, 2: scheduler name */__('next pass due %1$s UTC via %2$s','kitgenix-multistore-sync-for-woocommerce'),(string)$state['next_run_at'],$via?:'-');
+                echo '<p class="kitgenix-setting-row-desc">'.esc_html(implode(' · ',$diag)).'</p>';
+                if(!empty($state['transient_errors']))echo '<p class="kitgenix-setting-row-desc">'.esc_html(sprintf(/* translators: 1: retry count, 2: database error */__('Retrying after a database timeout/lock wait (%1$d in a row) with a smaller batch: %2$s','kitgenix-multistore-sync-for-woocommerce'),(int)$state['transient_errors'],(string)$state['last_transient_error'])).'</p>';
+                if(!empty($state['diagnostic']))echo '<p class="kitgenix-notice-text" style="color:var(--kitgenix-warning,#b26a00)">'.esc_html((string)$state['diagnostic']).'</p>';
+                echo '<p class="kitgenix-setting-row-desc">'.esc_html__('Still running - this continues automatically in the background (Action Scheduler/WP-Cron); reload this page to see progress. No need to keep this tab open. If this status stops changing for a long time (over 30 minutes), it will automatically report itself as failed next time this page loads; use "Reset" below if you need to start a new job sooner and are confident the previous database operation has stopped on the server.','kitgenix-multistore-sync-for-woocommerce').'</p>';
+            }
+            if('failed'===$state['status']||$running){
+                echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin-top:8px"><input type="hidden" name="action" value="kitgenix_multistore_sync_for_woocommerce_reset_maintenance">';
+                wp_nonce_field('kitgenix_multistore_sync_for_woocommerce_reset_maintenance');
+                echo '<button type="submit" class="button" data-kitgenix-multistore-sync-for-woocommerce_confirm="'.esc_attr__('This only clears the stuck status so a new maintenance job can start - it does not delete any events/logs, and it cannot stop a database query that may still be running on the server. If you are not sure the previous OPTIMIZE TABLE has actually finished, check your database server (e.g. SHOW PROCESSLIST) before continuing. Reset now?','kitgenix-multistore-sync-for-woocommerce').'">'.esc_html__('Reset maintenance status','kitgenix-multistore-sync-for-woocommerce').'</button></form>';
+            }
+            echo '</div></div>';
+        }
+        echo '</div></div>';
+    }
+
     private function view_logs():void{
         global$wpdb;$rows=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}kitgenix_multistore_sync_for_woocommerce_logs ORDER BY id DESC LIMIT 200",ARRAY_A)?:array(); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin-owned custom log table with no WordPress core object-cache group; a direct $wpdb call is the only way to interact with it.
         $level_badge=static function(string$level):string{$level=strtolower($level);if(in_array($level,array('error','critical'),true))return'danger';if($level==='warning')return'warning';if($level==='info')return'info';return'neutral';};
+        $this->render_database_maintenance();
+
         echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div><h2 class="kitgenix-support-subheading">'.esc_html__('Activity Log','kitgenix-multistore-sync-for-woocommerce').'</h2><p class="description">'.esc_html__('A record of recent network sync events, newest first.','kitgenix-multistore-sync-for-woocommerce').'</p></div><div class="kitgenix-card-head-actions"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="kitgenix_multistore_sync_for_woocommerce_clear_logs">';
         wp_nonce_field('kitgenix_multistore_sync_for_woocommerce_clear_logs');
         echo '<button type="submit" class="button" data-kitgenix-multistore-sync-for-woocommerce_confirm="'.esc_attr__('This permanently deletes every log entry on this site. Continue?','kitgenix-multistore-sync-for-woocommerce').'">'.esc_html__('Clear log','kitgenix-multistore-sync-for-woocommerce').'</button></form></div></div><div class="kitgenix-card-body">';
         if($rows){
             echo '<div class="kitgenix-search-bar"><div class="kitgenix-search-bar-input"><span class="kitgenix-search-bar-icon" aria-hidden="true">'.$this->icon('search').'</span><input type="search" placeholder="'.esc_attr__('Search log…','kitgenix-multistore-sync-for-woocommerce').'" data-kitgenix-table-search data-kitgenix-table-search-target="#kitgenix-multistore-sync-for-woocommerce-log-table" /></div></div>';
-            echo '<div class="kitgenix-table-wrap" id="kitgenix-multistore-sync-for-woocommerce-log-table" data-kitgenix-table-paginate="25"><table class="kitgenix-table"><thead><tr><th>'.esc_html__('Time','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Level','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Category','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Message','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Context','kitgenix-multistore-sync-for-woocommerce').'</th></tr></thead><tbody>';
+            echo '<div class="kitgenix-table-wrap" id="kitgenix-multistore-sync-for-woocommerce-log-table" data-kitgenix-table-paginate="25"><table class="kitgenix-table"><thead><tr><th>'.esc_html__('Time','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Level','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Category','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Message','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Product','kitgenix-multistore-sync-for-woocommerce').'</th><th>'.esc_html__('Context','kitgenix-multistore-sync-for-woocommerce').'</th></tr></thead><tbody>';
             foreach($rows as$r){
                 $context=json_decode((string)$r['context'],true);$code=is_array($context)&&!empty($context['code'])?(string)$context['code']:'';
                 $category_note=ErrorCatalog::get_category_and_note($code);
                 $category_cell=''!==$code?'<span class="kitgenix-badge '.(ErrorCatalog::is_recoverable($code)?'warning':($category_note['category']==='unmapped'?'neutral':'danger')).'" title="'.esc_attr($category_note['note']).'">'.esc_html($category_note['category']).'</span>':'–';
-                echo '<tr data-kitgenix-table-row><td>'.esc_html($r['created_at']).'</td><td><span class="kitgenix-badge '.esc_attr($level_badge((string)$r['level'])).'">'.esc_html($r['level']).'</span></td><td>'.$category_cell.'</td><td>'.esc_html($r['message']).'</td><td><code>'.esc_html(wp_html_excerpt((string)$r['context'],180,'…')).'</code></td></tr>';
+                $product_cell='–';
+                if(is_array($context)){
+                    $network_id=(string)($context['network_id']??'');
+                    $entity_type=(string)($context['entity_type']??'');
+                    if($network_id&&wp_is_uuid($network_id)){
+                        $label=$this->resolve_network_label($network_id,$entity_type);
+                        if($label)$product_cell=$label;
+                    } elseif(!empty($context['product_id'])){
+                        $pid=(int)$context['product_id'];$p=$pid?wc_get_product($pid):false;$edit=$pid?get_edit_post_link($pid):'';
+                        if($p&&$edit)$product_cell='<a href="'.esc_url($edit).'"><strong>'.esc_html($p->get_name()).'</strong></a>';
+                    }
+                    // Nothing resolved locally - exactly the "mapping missing" case - so fall
+                    // back to whatever identifying fields the failing event carried (name,
+                    // SKU, coupon code or review author) instead of leaving this blank.
+                    if('–'===$product_cell){
+                        $hint=$this->payload_hint(array('name'=>$context['name']??null,'sku'=>$context['sku']??null,'code'=>$context['coupon_code']??null,'author'=>$context['author']??null,'content'=>$context['content']??null),$entity_type);
+                        if($hint)$product_cell=$hint;
+                    }
+                }
+                echo '<tr data-kitgenix-table-row><td>'.esc_html($r['created_at']).'</td><td><span class="kitgenix-badge '.esc_attr($level_badge((string)$r['level'])).'">'.esc_html($r['level']).'</span></td><td>'.$category_cell.'</td><td>'.esc_html($r['message']).'</td><td>'.$product_cell.'</td><td><code>'.esc_html(wp_html_excerpt((string)$r['context'],180,'…')).'</code></td></tr>';
             }
             echo '</tbody></table><div class="kitgenix-empty-state" data-kitgenix-table-empty style="display:none;"><p class="kitgenix-empty-state-title">'.esc_html__('No matching log entries','kitgenix-multistore-sync-for-woocommerce').'</p></div></div>';
         } else {
@@ -706,7 +1011,7 @@ final class Admin {
 
     private function view_settings(): void {
         $s=$this->plugin->get('settings');$a=$s->all();
-        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="kitgenix_multistore_sync_for_woocommerce_save_settings">';
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-kitgenix-savebar><input type="hidden" name="action" value="kitgenix_multistore_sync_for_woocommerce_save_settings">';
         wp_nonce_field('kitgenix_multistore_sync_for_woocommerce_save_settings');
 
         if(is_multisite()){
@@ -722,32 +1027,34 @@ final class Admin {
         echo '</div></div></div>';
 
         echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('gear').'</span><div class="kitgenix-card-head-text"><h2>Synchronisation</h2><p>Choose which data types are kept in sync across the network.</p></div></div></div><div class="kitgenix-card-body"><div class="kitgenix-settings-group">';
-        $this->toggle('sync_products','Product synchronisation','Synchronise product content and merchandising data.',$a);
-        $this->toggle('sync_inventory','Inventory synchronisation','Use revisioned stock events and automatic reconciliation.',$a);
-        $this->toggle('sync_orders','Order synchronisation','Index orders in the Control Store.',$a);
-        $this->toggle('sync_coupons','Coupon synchronisation','Control-store coupons sync to connected stores.',$a);
-        $this->toggle('sync_customers','Customer synchronisation','Off by default; sends customer snapshots to Control.',$a);
-        $this->toggle('sync_images','Image synchronisation','Synchronise featured/gallery/variation/category media and ALT data.',$a);
-        $this->toggle('sync_reviews','Product review synchronisation','Synchronise actual WooCommerce reviews and ratings.',$a);
-        $this->toggle('sync_rest_products','Synchronise REST/API product writes','Enable products created or updated through REST/import integrations to enter the sync queue.',$a);
-        $this->toggle('sync_custom_tabs','Custom tabs &amp; document synchronisation','If Kitgenix Custom Tabs is active, sync product-specific tabs. Documents referenced by a [kitgenix_document_manager_document] shortcode inside a synced tab are synced too when Kitgenix Document Manager is active. Also controlled per store under Store Policies.',$a);
-        echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_review_direction">Review direction</label><p class="kitgenix-setting-row-desc">Network mode accepts reviews from connected stores and redistributes them; Control-only publishes Control reviews outward.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_review_direction" name="review_direction"><option value="network" '.selected($a['review_direction'],'network',false).'>Network reviews</option><option value="control_only" '.selected($a['review_direction'],'control_only',false).'>Control → connected only</option></select></div></div>';
+        $this->toggle('sync_products',__('Product synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Synchronise product content and merchandising data.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_inventory',__('Inventory synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Use revisioned stock events and automatic reconciliation.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_orders',__('Order synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Index orders in the Control Store.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_coupons',__('Coupon synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Control-store coupons sync to connected stores.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_customers',__('Customer synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Off by default; sends customer snapshots to Control.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_images',__('Image synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Synchronise featured/gallery/variation/category media and ALT data.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_reviews',__('Product review synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('Synchronise actual WooCommerce reviews and ratings.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_rest_products',__('Synchronise REST/API product writes','kitgenix-multistore-sync-for-woocommerce'),__('Enable products created or updated through REST/import integrations to enter the sync queue.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sync_custom_tabs',__('Custom tabs &amp; document synchronisation','kitgenix-multistore-sync-for-woocommerce'),__('If Kitgenix Custom Tabs is active, sync product-specific tabs. Documents referenced by a [kitgenix_document_manager_document] shortcode inside a synced tab are synced too when Kitgenix Document Manager is active. Also controlled per store under Store Policies.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_review_direction">Review direction</label><p class="kitgenix-setting-row-desc">Network mode accepts reviews from connected stores and redistributes them; Control-only publishes Control reviews outward only. This is a per-store setting, not shared automatically - for a connected store\'s own reviews to reach the control store, set this to "Network reviews" on <strong>that connected store</strong> (its own Settings page), not just on the control store.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_review_direction" name="review_direction"><option value="network" '.selected($a['review_direction'],'network',false).'>Network reviews</option><option value="control_only" '.selected($a['review_direction'],'control_only',false).'>Control → connected only</option></select></div></div>';
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_media_mode">Media mode</label><p class="kitgenix-setting-row-desc">Local copy is safest. Shared Network Media creates lightweight local attachment records that reference the authoritative remote image URL.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_media_mode" name="media_mode"><option value="local_copy" '.selected($a['media_mode'],'local_copy',false).'>Local copy (recommended)</option><option value="shared_remote" '.selected($a['media_mode'],'shared_remote',false).'>Shared Network Media</option></select></div></div>';
         echo '</div></div></div>';
 
         echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('box').'</span><div class="kitgenix-card-head-text"><h2>Product &amp; catalog behaviour</h2></div></div></div><div class="kitgenix-card-body"><div class="kitgenix-settings-group">';
-        $this->toggle('sku_assisted_linking','SKU-assisted linking','If a destination already has the same SKU, adopt it into the network UUID mapping instead of creating a duplicate.',$a);
-        $this->toggle('auto_publish_new_products','Auto-publish new products','When off, incoming published products are created as drafts.',$a);
-        $this->toggle('checkout_inventory_validation','Checkout inventory validation','Connected stores validate against authoritative inventory.',$a);
-        $this->toggle('inventory_fail_closed','Fail checkout closed on validation errors','Block checkout if Control cannot validate inventory.',$a);
+        $this->toggle('sku_assisted_linking',__('SKU-assisted linking','kitgenix-multistore-sync-for-woocommerce'),__('If a destination already has the same SKU, adopt it into the network UUID mapping instead of creating a duplicate.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('coupon_assisted_linking',__('Coupon-assisted linking','kitgenix-multistore-sync-for-woocommerce'),__('If a destination already has a local coupon with the same code, link it into the network mapping instead of rejecting the sync as a conflict.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('auto_publish_new_products',__('Auto-publish new products','kitgenix-multistore-sync-for-woocommerce'),__('When off, incoming published products are created as drafts.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('rewrite_internal_links',__('Rewrite internal links to this store\'s domain','kitgenix-multistore-sync-for-woocommerce'),__('When a synced description, short description, purchase note, term description, review, custom tab or custom field contains a link to another connected store (e.g. a product-to-product link), rewrite it to point at this store\'s own domain instead - resolving the equivalent local page by slug where possible, or swapping the domain only otherwise.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('checkout_inventory_validation',__('Checkout inventory validation','kitgenix-multistore-sync-for-woocommerce'),__('Connected stores validate against authoritative inventory.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('inventory_fail_closed',__('Fail checkout closed on validation errors','kitgenix-multistore-sync-for-woocommerce'),__('Block checkout if Control cannot validate inventory.','kitgenix-multistore-sync-for-woocommerce'),$a);
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_product_direction">Product direction</label><p class="kitgenix-setting-row-desc">Control-only is safer; bidirectional accepts connected-store product writes upstream.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_product_direction" name="product_direction"><option value="control_only" '.selected($a['product_direction'],'control_only',false).'>Control authoritative</option><option value="bidirectional" '.selected($a['product_direction'],'bidirectional',false).'>Bidirectional</option></select></div></div>';
         echo '</div></div></div>';
 
         echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('users').'</span><div class="kitgenix-card-head-text"><h2>Orders</h2></div></div></div><div class="kitgenix-card-body"><div class="kitgenix-settings-group">';
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_order_import_mode">Central order storage</label><p class="kitgenix-setting-row-desc">Snapshots avoid duplicates. Optional WooCommerce import creates tagged Control-Store orders without stock reduction/emails.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_order_import_mode" name="order_import_mode"><option value="snapshot" '.selected($a['order_import_mode'],'snapshot',false).'>Network snapshots (recommended)</option><option value="woocommerce" '.selected($a['order_import_mode'],'woocommerce',false).'>Import as WooCommerce orders</option></select></div></div>';
-        $this->toggle('clone_products_on_order_import','Clone missing order products','When importing a remote order, create hidden draft placeholders for missing SKUs.',$a);
-        $this->toggle('network_my_account_orders','Show network orders in My Account','Customers can see read-only orders from other indexed stores when their email matches.',$a);
-        $this->toggle('sequential_order_numbers','Network sequential order numbers','Allocate display order numbers centrally across stores.',$a);
+        $this->toggle('clone_products_on_order_import',__('Clone missing order products','kitgenix-multistore-sync-for-woocommerce'),__('When importing a remote order, create hidden draft placeholders for missing SKUs.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('network_my_account_orders',__('Show network orders in My Account','kitgenix-multistore-sync-for-woocommerce'),__('Customers can see read-only orders from other indexed stores when their email matches.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('sequential_order_numbers',__('Network sequential order numbers','kitgenix-multistore-sync-for-woocommerce'),__('Allocate display order numbers centrally across stores.','kitgenix-multistore-sync-for-woocommerce'),$a);
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_order_number_prefix">Order number prefix / start</label><p class="kitgenix-setting-row-desc">Applied only to new numbers after the feature is enabled.</p></div><div class="kitgenix-setting-row-control"><span style="display:flex;gap:8px;align-items:center;width:100%"><input type="text" id="kitgenix_field_order_number_prefix" name="order_number_prefix" value="'.esc_attr((string)$a['order_number_prefix']).'" placeholder="KITGENIX-"><input type="number" min="1" name="order_number_start" value="'.esc_attr((string)$a['order_number_start']).'"></span></div></div>';
         echo '</div></div></div>';
 
@@ -762,15 +1069,20 @@ final class Admin {
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label>MultiStore permissions</label><p class="kitgenix-setting-row-desc">Select roles that can manage the network. Administrators always retain access.</p></div><div class="kitgenix-setting-row-control"><span class="kitgenix-multistore-sync-for-woocommerce-checklist">';
         foreach($roles as$key=>$role)echo '<label><input type="checkbox" name="allowed_roles[]" value="'.esc_attr($key).'" '.checked(in_array($key,$s->allowed_roles(),true),true,false).' '.disabled($key,'administrator',false).'> '.esc_html($role['name']).'</label>';
         echo '</span></div></div>';
-        $this->toggle('allow_non_production_outbound','Allow staging outbound writes','Keep off unless intentionally testing a staging/local network.',$a);
-        $this->toggle('allow_remote_gateway_refunds','Allow remote gateway refunds','Off by default because this can invoke a real payment gateway.',$a);
-        $this->toggle('remove_data_on_uninstall','Remove all MultiStore data on uninstall','Off by default. When enabled, deleting this plugin also permanently removes its stores, mappings, events, inventory ledger, remote order snapshots, customers, conflicts and logs. Your actual WooCommerce products and orders are never deleted either way.',$a);
+        $this->toggle('allow_non_production_outbound',__('Allow staging outbound writes','kitgenix-multistore-sync-for-woocommerce'),__('Keep off unless intentionally testing a staging/local network.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('allow_remote_gateway_refunds',__('Allow remote gateway refunds','kitgenix-multistore-sync-for-woocommerce'),__('Off by default because this can invoke a real payment gateway.','kitgenix-multistore-sync-for-woocommerce'),$a);
+        $this->toggle('remove_data_on_uninstall',__('Remove all MultiStore data on uninstall','kitgenix-multistore-sync-for-woocommerce'),__('Off by default. When enabled, deleting this plugin also permanently removes its stores, mappings, events, inventory ledger, remote order snapshots, customers, conflicts and logs. Your actual WooCommerce products and orders are never deleted either way.','kitgenix-multistore-sync-for-woocommerce'),$a);
         echo '</div></div></div>';
 
         echo '<div class="kitgenix-card"><div class="kitgenix-card-head"><div class="kitgenix-card-head-main"><span class="kitgenix-card-icon" aria-hidden="true">'.$this->icon('clock').'</span><div class="kitgenix-card-head-text"><h2>Reliability</h2></div></div></div><div class="kitgenix-card-body"><div class="kitgenix-settings-group">';
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_max_retries">Maximum retries</label><p class="kitgenix-setting-row-desc">Failed deliveries use exponential backoff.</p></div><div class="kitgenix-setting-row-control"><input type="number" min="1" max="20" id="kitgenix_field_max_retries" name="max_retries" value="'.esc_attr((string)$a['max_retries']).'"></div></div>';
         echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_request_timeout">Request timeout</label><p class="kitgenix-setting-row-desc">Seconds for signed store-to-store requests.</p></div><div class="kitgenix-setting-row-control"><input type="number" min="5" max="60" id="kitgenix_field_request_timeout" name="request_timeout" value="'.esc_attr((string)$a['request_timeout']).'"></div></div>';
-        echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_log_retention_days">Log retention</label><p class="kitgenix-setting-row-desc">Days to keep technical logs and finished sync event history.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_log_retention_days" name="log_retention_days"><option value="7" '.selected((int)$a['log_retention_days'],7,false).'>7 days</option><option value="14" '.selected((int)$a['log_retention_days'],14,false).'>14 days</option><option value="30" '.selected((int)$a['log_retention_days'],30,false).'>30 days</option></select></div></div>';
+        $retention_hours=$s->log_retention_hours();
+        $retention_options=array(6=>'6 hours',12=>'12 hours',24=>'1 day',72=>'3 days',168=>'7 days',336=>'14 days',720=>'30 days',2160=>'90 days',4380=>'6 months',8760=>'1 year');
+        if(!isset($retention_options[$retention_hours]))$retention_options[$retention_hours]=$this->format_duration($retention_hours);
+        echo '<div class="kitgenix-setting-row"><div class="kitgenix-setting-row-label"><label for="kitgenix_field_log_retention_hours">Log retention</label><p class="kitgenix-setting-row-desc">How long to keep technical logs and finished sync event history before they are automatically deleted. Runs hourly in the background; use "Prune &amp; optimize now" on the Log page to apply a shorter window immediately.</p></div><div class="kitgenix-setting-row-control"><select id="kitgenix_field_log_retention_hours" name="log_retention_hours">';
+        foreach($retention_options as$hours=>$label)echo '<option value="'.esc_attr((string)$hours).'" '.selected($retention_hours,$hours,false).'>'.esc_html($label).'</option>';
+        echo '</select></div></div>';
         echo '</div></div></div>';
 
         echo '<div class="kitgenix-button-group kitgenix-button-group-end">';
@@ -793,9 +1105,10 @@ final class Admin {
         $this->guard('kitgenix_multistore_sync_for_woocommerce_save_settings');$role=sanitize_key($_POST['role']??'control');if(!in_array($role,array('control','connected'),true))$role='control';$dir=sanitize_key($_POST['product_direction']??'control_only');if(!in_array($dir,array('control_only','bidirectional'),true))$dir='control_only';$network_mode=sanitize_key($_POST['network_mode']??'paired');if(!in_array($network_mode,array('paired','native_multisite'),true))$network_mode='paired';$media=sanitize_key($_POST['media_mode']??'local_copy');if(!in_array($media,array('local_copy','shared_remote'),true))$media='local_copy';$reviews=sanitize_key($_POST['review_direction']??'network');if(!in_array($reviews,array('network','control_only'),true))$reviews='network';$order_mode=sanitize_key($_POST['order_import_mode']??'snapshot');if(!in_array($order_mode,array('snapshot','woocommerce'),true))$order_mode='snapshot';
         $parse_list=static function($raw):array{$parts=preg_split('/[\r\n,]+/',wp_unslash((string)$raw))?:array();return array_values(array_unique(array_filter(array_map('sanitize_key',$parts))));};
         $roles=array_values(array_filter(array_map('sanitize_key',(array)($_POST['allowed_roles']??array()))));if(!in_array('administrator',$roles,true))$roles[]='administrator';
-        $retention=(int)($_POST['log_retention_days']??30);if(!in_array($retention,array(7,14,30),true))$retention=30;
-        $values=array('role'=>$role,'network_mode'=>$network_mode,'native_control_blog_id'=>absint($_POST['native_control_blog_id']??0),'product_direction'=>$dir,'media_mode'=>$media,'review_direction'=>$reviews,'order_import_mode'=>$order_mode,'order_number_prefix'=>sanitize_text_field(wp_unslash($_POST['order_number_prefix']??'')),'order_number_start'=>max(1,(int)($_POST['order_number_start']??1000)),'custom_meta_keys'=>$parse_list($_POST['custom_meta_keys']??''),'custom_taxonomies'=>$parse_list($_POST['custom_taxonomies']??''),'term_meta_keys'=>$parse_list($_POST['term_meta_keys']??''),'allowed_roles'=>$roles,'max_retries'=>max(1,min(20,(int)($_POST['max_retries']??8))),'request_timeout'=>max(5,min(60,(int)($_POST['request_timeout']??20))),'log_retention_days'=>$retention);
-        foreach(array('sync_products','sync_inventory','sync_orders','sync_coupons','sync_customers','sync_images','sync_reviews','sync_rest_products','sync_custom_tabs','sku_assisted_linking','auto_publish_new_products','checkout_inventory_validation','inventory_fail_closed','allow_non_production_outbound','allow_remote_gateway_refunds','clone_products_on_order_import','network_my_account_orders','sequential_order_numbers','remove_data_on_uninstall')as$k)$values[$k]=isset($_POST[$k])?'yes':'no';
+        $valid_retention_hours=array(6,12,24,72,168,336,720,2160,4380,8760);
+        $retention=(int)($_POST['log_retention_hours']??720);if(!in_array($retention,$valid_retention_hours,true))$retention=720;
+        $values=array('role'=>$role,'network_mode'=>$network_mode,'native_control_blog_id'=>absint($_POST['native_control_blog_id']??0),'product_direction'=>$dir,'media_mode'=>$media,'review_direction'=>$reviews,'order_import_mode'=>$order_mode,'order_number_prefix'=>sanitize_text_field(wp_unslash($_POST['order_number_prefix']??'')),'order_number_start'=>max(1,(int)($_POST['order_number_start']??1000)),'custom_meta_keys'=>$parse_list($_POST['custom_meta_keys']??''),'custom_taxonomies'=>$parse_list($_POST['custom_taxonomies']??''),'term_meta_keys'=>$parse_list($_POST['term_meta_keys']??''),'allowed_roles'=>$roles,'max_retries'=>max(1,min(20,(int)($_POST['max_retries']??8))),'request_timeout'=>max(5,min(60,(int)($_POST['request_timeout']??20))),'log_retention_hours'=>$retention);
+        foreach(array('sync_products','sync_inventory','sync_orders','sync_coupons','sync_customers','sync_images','sync_reviews','sync_rest_products','sync_custom_tabs','sku_assisted_linking','coupon_assisted_linking','auto_publish_new_products','rewrite_internal_links','checkout_inventory_validation','inventory_fail_closed','allow_non_production_outbound','allow_remote_gateway_refunds','clone_products_on_order_import','network_my_account_orders','sequential_order_numbers','remove_data_on_uninstall')as$k)$values[$k]=isset($_POST[$k])?'yes':'no';
         $this->plugin->get('settings')->set($values);if(is_multisite()){if('native_multisite'===$network_mode)NativeNetwork::enable($values['native_control_blog_id']?:get_main_site_id());else NativeNetwork::disable();}$this->plugin->get('access')->sync_roles();$this->redirect('settings','Settings saved.');
     }
 
@@ -840,7 +1153,13 @@ final class Admin {
 
     public function generate_pair():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_generate_pair');$code=strtoupper(wp_generate_password(8,false,false));set_transient('kitgenix_multistore_sync_for_woocommerce_pair_code',$code,10*MINUTE_IN_SECONDS);wp_safe_redirect(admin_url('admin.php?page=kitgenix-multistore-sync-for-woocommerce&view=stores'));exit;}
     public function connect_store():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_connect_store');$r=$this->plugin->get('client')->pair(esc_url_raw(wp_unslash($_POST['store_url']??'')),sanitize_text_field(wp_unslash($_POST['pair_code']??'')));$this->redirect('stores',is_wp_error($r)?'Connection failed: '.$r->get_error_message():'Store connected successfully.');}
-    public function delete_store():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_delete_store');$uuid=sanitize_text_field($_GET['uuid']??'');$this->plugin->get('stores')->delete($uuid);$settings=$this->plugin->get('settings');$rules=$settings->pricing_rules();unset($rules[$uuid]);$settings->save_pricing_rules($rules);$policies=$settings->policies();unset($policies[$uuid]);$settings->save_policies($policies);$groups=$settings->groups();foreach($groups as&$group)$group['stores']=array_values(array_diff((array)$group['stores'],array($uuid)));unset($group);$settings->save_groups($groups);$this->redirect('stores','Store disconnected.');}
+    public function delete_store():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_delete_store');$uuid=sanitize_text_field($_GET['uuid']??'');
+        // Resolve any in-flight deliveries for this store BEFORE removing its row: once the row is
+        // gone, a delivery still pending/retrying for it would otherwise only ever be discovered
+        // stuck the next time a scheduled retry happened to fire, leaving its event (and that
+        // event's full payload) stranded indefinitely in the meantime.
+        $this->plugin->get('queue')->resolve_deliveries_for_deleted_store($uuid);
+        $this->plugin->get('stores')->delete($uuid);$settings=$this->plugin->get('settings');$rules=$settings->pricing_rules();unset($rules[$uuid]);$settings->save_pricing_rules($rules);$policies=$settings->policies();unset($policies[$uuid]);$settings->save_policies($policies);$groups=$settings->groups();foreach($groups as&$group)$group['stores']=array_values(array_diff((array)$group['stores'],array($uuid)));unset($group);$settings->save_groups($groups);$this->redirect('stores','Store disconnected.');}
     public function sync_product():void{$id=(int)($_GET['product_id']??0);if(!current_user_can('edit_post',$id)||!wp_verify_nonce(sanitize_text_field($_GET['_wpnonce']??''),'kitgenix_multistore_sync_for_woocommerce_sync_product_'.$id))wp_die('Invalid request.');$r=$this->plugin->get('product_sync')->sync_now($id);$this->redirect('products',is_wp_error($r)?$r->get_error_message():'Product queued for synchronisation.');}
     /**
      * Start a resumable, progress-tracked bulk job (full product sync or full
@@ -878,6 +1197,52 @@ final class Admin {
     public function remote_order_status():void{$network=sanitize_text_field(wp_unslash($_POST['network_id']??''));if(!Access::can_manage()||!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']??''),'kitgenix_multistore_sync_for_woocommerce_remote_order_status_'.$network))wp_die('Invalid request.');$r=$this->plugin->get('order_sync')->update_remote_status($network,sanitize_key($_POST['status']??''));$this->redirect('orders',is_wp_error($r)?$r->get_error_message():'Remote order status updated.');}
     public function migrate_woomultistore():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_migrate_woomultistore');$i=new WooMultistoreImporter($this->plugin->get('mappings'),$this->plugin->get('logger'));$r=$i->import();$this->redirect('migration',sprintf('Imported %d products and %d variations.',$r['products'],$r['variations']));}
     public function clear_logs():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_clear_logs');$this->plugin->get('logger')->clear();$this->redirect('logs','Log cleared.');}
+    /**
+     * Starts (or reports an already-running) maintenance job. The first bounded pass
+     * (log cleanup) runs synchronously right here - a few seconds at most - so the
+     * admin sees real progress immediately; everything after that, including the
+     * optional table rebuild, continues through background passes. OPTIMIZE TABLE is
+     * never run inside this or any other HTTP request: on a multi-gigabyte table it
+     * can take well over a minute, and a site behind Cloudflare (or any CDN/proxy
+     * with a shorter edge timeout, commonly ~100s on free plans) would show the
+     * admin a 524 Gateway Timeout long before it finished.
+     */
+    public function optimize_tables():void{
+        $this->guard('kitgenix_multistore_sync_for_woocommerce_optimize_tables');
+        $state=$this->plugin->get('queue')->start_maintenance(!empty($_POST['also_optimize']));
+        $message=match($state['status']){
+            'pruning_logs','pruning_events'=>'Maintenance started - pruning finished history now. This page will keep showing progress as it continues in the background.',
+            'optimizing'=>'Pruning finished. Table optimisation is now running in the background - refresh this page shortly to see the result.',
+            'completed'=>'Maintenance completed. See the results below.',
+            'failed'=>'Maintenance stopped on a database error: '.$state['error'],
+            default=>'A maintenance job is already running - see progress below.',
+        };
+        $this->redirect('logs',$message);
+    }
+    /**
+     * Cancels a single stuck delivery (store still exists, but this delivery cannot
+     * plausibly still succeed on its own - e.g. a persistent auth failure, or an old
+     * stock movement the admin has decided is no longer worth applying). Never
+     * touches WooCommerce stock: this only stops ONE store from receiving ONE event.
+     */
+    public function cancel_delivery():void{
+        $event=sanitize_text_field($_GET['event']??'');$store=sanitize_text_field($_GET['store']??'');
+        if(!Access::can_manage()||!wp_verify_nonce(sanitize_text_field($_GET['_wpnonce']??''),'kitgenix_multistore_sync_for_woocommerce_cancel_delivery_'.$event.'_'.$store))wp_die('Invalid request.');
+        $this->plugin->get('queue')->cancel_delivery($event,$store);
+        $this->redirect('sync','Delivery cancelled. It will not be retried.');
+    }
+    /**
+     * Emergency escape valve for a maintenance job that is stuck reporting "running" (most often
+     * an OPTIMIZE TABLE whose PHP process was killed by a hosting execution limit before it could
+     * report back). This only clears the status flag - it never touches retained events/logs, and
+     * it cannot stop a database query that may genuinely still be executing on the server; the
+     * button's own confirmation text says so.
+     */
+    public function reset_maintenance():void{
+        $this->guard('kitgenix_multistore_sync_for_woocommerce_reset_maintenance');
+        $this->plugin->get('queue')->reset_maintenance();
+        $this->redirect('logs','Maintenance status reset. If the previous optimisation might still be running on the database server, check there directly before starting a new one.');
+    }
     public function index_orders():void{$this->guard('kitgenix_multistore_sync_for_woocommerce_index_orders');$count=$this->plugin->get('order_sync')->schedule_backfill(90);$this->redirect('orders',sprintf('%d orders queued for indexing.',$count));}
     public function remote_order_note():void{$network=sanitize_text_field(wp_unslash($_POST['network_id']??''));if(!Access::can_manage()||!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']??''),'kitgenix_multistore_sync_for_woocommerce_remote_order_note_'.$network))wp_die('Invalid request.');$r=$this->plugin->get('order_sync')->update_remote_note($network,(string)wp_unslash($_POST['note']??''),!empty($_POST['customer_note']));$this->redirect('orders',is_wp_error($r)?$r->get_error_message():'Order note added on originating store.');}
     public function remote_order_refund():void{$network=sanitize_text_field(wp_unslash($_POST['network_id']??''));if(!Access::can_manage()||!wp_verify_nonce(sanitize_text_field($_POST['_wpnonce']??''),'kitgenix_multistore_sync_for_woocommerce_remote_order_refund_'.$network))wp_die('Invalid request.');$r=$this->plugin->get('order_sync')->update_remote_refund($network,(string)wp_unslash($_POST['amount']??''),(string)wp_unslash($_POST['reason']??''),!empty($_POST['refund_payment']),false,array());$this->redirect('orders',is_wp_error($r)?$r->get_error_message():'Refund created on originating store.');}

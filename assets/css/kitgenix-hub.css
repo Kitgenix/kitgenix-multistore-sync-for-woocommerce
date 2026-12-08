@@ -1,12 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════════
    Kitgenix Hub – plugin discovery grid (admin.php?page=kitgenix)
-   Keep this file identical between plugins to ensure consistent UI/UX.
-   Consumes the same --kitgenix-* tokens as kitgenix-admin-ui.css (loaded
-   alongside this file on every page that enqueues it) so the Hub reads as
-   part of the same product as every plugin's own settings screen, not a
-   bolted-on WordPress-default page. See kitgenix-admin-ui.css for the
-   token definitions (Primary Blue #214BFF, Manrope/Inter, 8/12/16/20/28
-   radius scale, 4/8/12/16/24/32/48/64 spacing scale).
 ═══════════════════════════════════════════════════════════════════════════════ */
 
 /* Content-centering shell for everything below the header – same pattern
@@ -376,140 +369,183 @@
 /* ═══════════════════════════════════════
    DARK MODE
    The Hub page carries .kitgenix-admin-app for the shared full-bleed canvas
-   and background (see kitgenix-admin-ui.css), but not the in-app theme
-   toggle (no data-kitgenix-tabs on this page, so kitgenix-admin-tabs.js
-   never sets [data-kitgenix-theme]). It follows the OS-level preference
-   instead, using the exact same Midnight-based dark palette as every other
-   page's dark theme so the two never look like different products.
+   and background (see kitgenix-admin-ui.css). A tiny inline script in
+   kitgenix_render_admin_page() applies [data-kitgenix-theme] on page load –
+   the same persisted choice (localStorage) used by the Links/Settings pages,
+   falling back to the OS-level preference when nothing has been chosen yet –
+   so this page never looks like a different product from the rest of the
+   Kitgenix admin, using the same Midnight-based dark palette everywhere.
 ═══════════════════════════════════════ */
 
-@media (prefers-color-scheme: dark) {
-  .wrap.kitgenix-admin-app:has(.kitgenix-hub) {
-    background: #071B3A;
-  }
+[data-kitgenix-theme="dark"] .wrap.kitgenix-admin-app:has(.kitgenix-hub) {
+  background: #071B3A;
+}
 
-  .kitgenix-hub {
-    color: #EAF0FB;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub {
+  color: #EAF0FB;
+}
 
-  .kitgenix-hub-header {
-    background: #0F2242;
-    border-color: #1E3358;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-header {
+  background: #0F2242;
+  border-color: #1E3358;
+}
 
-  .kitgenix-hub-title {
-    color: #EAF0FB;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-title {
+  color: #EAF0FB;
+}
 
-  .kitgenix-hub-description,
-  .kitgenix-hub .kitgenix-card-desc {
-    color: #93A2C2;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-description,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-desc {
+  color: #93A2C2;
+}
 
-  .kitgenix-hub-social-links a {
-    background: #0A1830;
-    border-color: #1E3358;
-    color: #EAF0FB;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-social-links a {
+  background: #0A1830;
+  border-color: #1E3358;
+  color: #EAF0FB;
+}
 
-  .kitgenix-hub-social-links a:hover,
-  .kitgenix-hub-social-links a:focus {
-    border-color: #42B3FF;
-    background: #132A4D;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-social-links a:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub-social-links a:focus {
+  border-color: #42B3FF;
+  background: #132A4D;
+}
 
-  .kitgenix-hub-social-links img {
-    filter: invert(1);
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-social-links img {
+  filter: invert(1);
+}
 
-  .kitgenix-hub .kitgenix-card {
-    background: #0F2242;
-    border-color: #1E3358;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card {
+  background: #0F2242;
+  border-color: #1E3358;
+}
 
-  .kitgenix-hub .kitgenix-card:hover {
-    border-color: #42B3FF;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card:hover {
+  border-color: #42B3FF;
+}
 
-  .kitgenix-hub .kitgenix-card-media {
-    background: #0A1830;
-    border-color: #1E3358;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-media {
+  background: #0A1830;
+  border-color: #1E3358;
+}
 
-  .kitgenix-hub .kitgenix-card-title {
-    color: #EAF0FB;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-title {
+  color: #EAF0FB;
+}
 
-  .kitgenix-hub .kitgenix-card-actions {
-    border-color: #162743;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions {
+  border-color: #162743;
+}
 
-  .kitgenix-hub .kitgenix-badge.muted {
-    background: #0A1830;
-    color: #93A2C2;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-badge.muted {
+  background: #0A1830;
+  color: #93A2C2;
+}
 
-  .kitgenix-hub .kitgenix-badge.ok {
-    background: #0F2B1D;
-    color: #22C55E;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-badge.ok {
+  background: #0F2B1D;
+  color: #22C55E;
+}
 
-  .kitgenix-hub .kitgenix-badge.warn {
-    background: #2B2010;
-    color: #F59E0B;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-badge.warn {
+  background: #2B2010;
+  color: #F59E0B;
+}
 
-  .kitgenix-hub .kitgenix-card-actions .button.button-primary,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-primary {
-    border-color: #42B3FF;
-    background: #42B3FF;
-    color: #071B3A;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-primary,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-primary {
+  border-color: #42B3FF;
+  background: #42B3FF;
+  color: #071B3A;
+}
 
-  .kitgenix-hub .kitgenix-card-actions .button.button-primary:hover,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-primary:hover,
-  .kitgenix-hub .kitgenix-card-actions .button.button-primary:focus-visible,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-primary:focus-visible {
-    border-color: #6EC6FF;
-    background: #6EC6FF;
-    color: #071B3A;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-primary:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-primary:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-primary:focus-visible,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-primary:focus-visible {
+  border-color: #6EC6FF;
+  background: #6EC6FF;
+  color: #071B3A;
+}
 
-  .kitgenix-hub .kitgenix-card-actions .button.button-secondary,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-secondary {
-    border-color: #1E3358;
-    color: #EAF0FB;
-    background: #0F2242;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-secondary,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-secondary {
+  border-color: #1E3358;
+  color: #EAF0FB;
+  background: #0F2242;
+}
 
-  .kitgenix-hub .kitgenix-card-actions .button.button-secondary:hover,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-secondary:hover,
-  .kitgenix-hub .kitgenix-card-actions .button.button-secondary:focus-visible,
-  .kitgenix-hub .kitgenix-card-actions a.button.button-secondary:focus-visible {
-    border-color: #42B3FF;
-    color: #42B3FF;
-    background: #132A4D;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-secondary:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-secondary:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions .button.button-secondary:focus-visible,
+[data-kitgenix-theme="dark"] .kitgenix-hub .kitgenix-card-actions a.button.button-secondary:focus-visible {
+  border-color: #42B3FF;
+  color: #42B3FF;
+  background: #132A4D;
+}
 
-  .kitgenix-hub-feature-banner {
-    background: #0F2242;
-    border-color: #1E3358;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-feature-banner {
+  background: #0F2242;
+  border-color: #1E3358;
+}
 
-  .kitgenix-hub-feature-banner-copy p {
-    color: #93A2C2;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-feature-banner-copy p {
+  color: #93A2C2;
+}
 
-  .kitgenix-hub-feature-banner .button.button-primary {
-    border-color: #42B3FF;
-    background: #42B3FF;
-    color: #071B3A;
-  }
+[data-kitgenix-theme="dark"] .kitgenix-hub-feature-banner .button.button-primary {
+  border-color: #42B3FF;
+  background: #42B3FF;
+  color: #071B3A;
+}
 
-  .kitgenix-hub-feature-banner .button.button-primary:hover,
-  .kitgenix-hub-feature-banner .button.button-primary:focus-visible {
-    border-color: #6EC6FF;
-    background: #6EC6FF;
-    color: #071B3A;
+[data-kitgenix-theme="dark"] .kitgenix-hub-feature-banner .button.button-primary:hover,
+[data-kitgenix-theme="dark"] .kitgenix-hub-feature-banner .button.button-primary:focus-visible {
+  border-color: #6EC6FF;
+  background: #6EC6FF;
+  color: #071B3A;
+}
+
+/* Section headings ("Your plugins" / "More from Kitgenix") and the quiet
+   secondary links row on each card – Support forum / Leave a review sit as
+   text links so each card has one clear primary action. */
+.kitgenix-hub .kitgenix-hub-section-title {
+  margin: var(--kitgenix-space-6) 0 var(--kitgenix-space-3);
+  font-family: var(--kitgenix-font-heading);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kitgenix-text-muted);
+}
+
+.kitgenix-hub .kitgenix-hub-section-title:first-child {
+  margin-top: 0;
+}
+
+.kitgenix-hub .kitgenix-card-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--kitgenix-space-3);
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.kitgenix-hub .kitgenix-card-links a {
+  color: var(--kitgenix-text-muted);
+  text-decoration: none;
+}
+
+.kitgenix-hub .kitgenix-card-links a:hover,
+.kitgenix-hub .kitgenix-card-links a:focus-visible {
+  color: var(--kitgenix-brand);
+  text-decoration: underline;
+}
+
+@media screen and (max-width: 782px) {
+  .kitgenix-hub .kitgenix-card-links {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
   }
 }

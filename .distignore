@@ -1,0 +1,25 @@
+# Files and folders left out of the WordPress.org release.
+# One path per line, relative to the plugin root.
+
+# Version control and editor/OS files
+.git
+.github
+.gitignore
+.gitattributes
+.distignore
+.editorconfig
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Development notes (CHANGELOG.md ships: the readme points to it)
+ROADMAP.md
+YOUTUBE-SCRIPT.md
+DOCUMENTATION.md
+docs
+
+# Dependencies, logs and local environment
+node_modules
+*.log
+.env

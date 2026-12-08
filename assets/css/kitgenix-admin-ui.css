@@ -2,11 +2,11 @@
    Kitgenix Admin UI – Shared Design System
    Keep this file identical between plugins to ensure consistent UI/UX.
    Tokens below follow the Kitgenix Brand Kit (Primary Blue #214BFF, Electric Blue
-   #42B3FF, Midnight #071B3A, Slate #64748B, Manrope/Inter type, 8/12/16/20/28
-   radius scale, 4/8/12/16/24/32/48/64 spacing scale).
+   #42B3FF, Midnight #071B3A, Slate #64748B, 8/12/16/20/28 radius scale,
+   4/8/12/16/24/32/48/64 spacing scale). Type uses the system font stack
+   WordPress admin itself uses: no web fonts are loaded, so the admin makes
+   no requests to external font services.
 ═══════════════════════════════════════════════════════════════════════════════ */
-
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap');
 
 :root {
   /* Brand colors */
@@ -58,9 +58,10 @@
   --kitgenix-space-12: 48px;
   --kitgenix-space-16: 64px;
 
-  /* Typography – Manrope for headings, Inter for UI/body */
-  --kitgenix-font-heading: 'Manrope', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --kitgenix-font-body: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  /* Typography – WordPress admin's system font stack. Headings keep their
+     hierarchy through weight and size rather than a separate typeface. */
+  --kitgenix-font-heading: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  --kitgenix-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 
   --kitgenix-transition: 0.15s ease-in-out;
   --kitgenix-page-shell-max: 1240px;
@@ -107,8 +108,10 @@
    admin sidebar – same technique FluentCRM uses, rather than guessing
    negative margins to counteract .wrap's default inset (which overshoots:
    width:auto + negative margins on both sides makes the browser compute a
-   width wider than the container, causing horizontal overflow). */
-#wpcontent {
+   width wider than the container, causing horizontal overflow).
+   Scoped with :has() so core screens that load this file for shared tokens
+   (e.g. the Media Library) keep their normal gutter. */
+#wpcontent:has(.wrap.kitgenix-admin-app) {
   padding-left: 0 !important;
 }
 
@@ -135,7 +138,7 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
 }
 
 @media screen and (max-width: 782px) {
-  #wpcontent {
+  #wpcontent:has(.wrap.kitgenix-admin-app) {
     padding-left: 0 !important;
   }
   html #wpbody-content > .wrap.kitgenix-admin-app,
@@ -747,7 +750,7 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
    width there isn't room for a fixed 320px rail without crushing the
    content, so both stack in normal flow instead. */
 @media screen and (min-width: 1100px) {
-  .kitgenix-settings-layout:has(.kitgenix-settings-sidebar) {
+  .kitgenix-settings-layout:has(> .kitgenix-settings-sidebar) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
     align-items: start;
@@ -776,7 +779,7 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
    sidebar always sits flush beneath it – the 96px fallback covers the
    common single-line desktop topbar before JS runs. */
 @media screen and (min-width: 1100px) {
-  .kitgenix-settings-sidebar {
+  .kitgenix-settings-layout > .kitgenix-settings-sidebar {
     position: sticky;
     top: var(--kitgenix-sticky-offset, 96px);
     max-height: calc(100vh - var(--kitgenix-sticky-offset, 96px) - var(--kitgenix-space-6));
@@ -900,7 +903,7 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   font-size: 13px;
   font-weight: 600;
   color: var(--kitgenix-text-color);
-  width: 220px;
+  width: 260px;
 }
 
 .kitgenix-card .form-table td {
@@ -1077,8 +1080,29 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
 .kitgenix-card-head-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.kitgenix-inline-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.kitgenix-inline-form label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kitgenix-text-color);
+}
+
+.kitgenix-inline-form .description {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--kitgenix-text-muted);
 }
 
 .kitgenix-card-icon {
@@ -1225,7 +1249,7 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   font-size: 12px;
   line-height: 1.6;
   color: var(--kitgenix-text-muted);
-  max-width: 46ch;
+  max-width: none;
 }
 
 .kitgenix-setting-row-control {
@@ -1239,9 +1263,53 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   gap: 6px;
 }
 
-/* Kept as a no-op alias – every row stacks label-above-control by default
-   now, so this modifier no longer changes anything, but existing markup
-   that still applies it keeps working. */
+/* Side-by-side rows: label + description on the left, control on the right,
+   on screens wide enough for both. Rows stay stacked where the space is
+   narrow regardless of screen width (modals, multi-column grids), outside
+   the plugin settings screens (.kitgenix-admin-app – e.g. order meta boxes
+   in the narrow side column keep stacking), and where
+   the row opts out with .kitgenix-setting-row-stacked (textareas, tables,
+   editors and other wide content). Deliberately a media query rather than a
+   container query: container-type would make every card a containing block
+   for position:fixed descendants and break modals rendered inside cards. */
+@media screen and (min-width: 1024px) {
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked):not(.kitgenix-modal *):not(.kitgenix-details-column *):not(.kitgenix-analytics-two-column *):not(.kitgenix-field-grid *):not(.kitgenix-grid *):not(.kitgenix-links-grid *):not(.kitgenix-custom-tabs-for-woocommerce-modal *) {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--kitgenix-space-6);
+  }
+
+  /* The label and its description take all the room the control does not
+     need, so descriptions run across the row instead of wrapping early. */
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked):not(.kitgenix-modal *):not(.kitgenix-details-column *):not(.kitgenix-analytics-two-column *):not(.kitgenix-field-grid *):not(.kitgenix-grid *):not(.kitgenix-links-grid *):not(.kitgenix-custom-tabs-for-woocommerce-modal *) > .kitgenix-setting-row-label {
+    flex: 1 1 0;
+    max-width: none;
+    padding-top: 6px;
+  }
+
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked):not(.kitgenix-modal *):not(.kitgenix-details-column *):not(.kitgenix-analytics-two-column *):not(.kitgenix-field-grid *):not(.kitgenix-grid *):not(.kitgenix-links-grid *):not(.kitgenix-custom-tabs-for-woocommerce-modal *) > .kitgenix-setting-row-control {
+    flex: 0 0 clamp(260px, 42%, 520px);
+    width: auto;
+  }
+
+  /* A control with no label beside it keeps the full row. */
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked):not(.kitgenix-modal *):not(.kitgenix-details-column *):not(.kitgenix-analytics-two-column *):not(.kitgenix-field-grid *):not(.kitgenix-grid *):not(.kitgenix-links-grid *):not(.kitgenix-custom-tabs-for-woocommerce-modal *) > .kitgenix-setting-row-control:only-child {
+    flex: 1 1 auto;
+  }
+
+  /* A row whose control is only a switch (no text beside it) puts the
+     switch at the end of the row, so the description spans the rest. */
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked):not(.kitgenix-modal *):not(.kitgenix-details-column *):not(.kitgenix-analytics-two-column *):not(.kitgenix-field-grid *):not(.kitgenix-grid *):not(.kitgenix-links-grid *):not(.kitgenix-custom-tabs-for-woocommerce-modal *) > .kitgenix-setting-row-control:has(> .kitgenix-toggle:only-child):not(:has(.kitgenix-toggle-label)) {
+    flex: 0 0 auto;
+    align-items: flex-end;
+  }
+
+  /* A row whose control is only a toggle lines the switch up with the label. */
+  .kitgenix-admin-app .kitgenix-setting-row:not(.kitgenix-setting-row-stacked) > .kitgenix-setting-row-control:has(> .kitgenix-toggle:only-child) {
+    padding-top: 6px;
+  }
+}
+
 .kitgenix-setting-row.kitgenix-setting-row-stacked {
   flex-direction: column;
   align-items: stretch;
@@ -1518,15 +1586,93 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   color: var(--kitgenix-brand);
 }
 
-.kitgenix-table-actions-col {
-  text-align: right !important;
+/* Destination/Short URL columns: cap their width and truncate with an
+   ellipsis instead of wrapping a long URL across several lines, which
+   was inflating row height and pushing the Copy button onto its own
+   line. The full destination is still available via the link's title
+   attribute (a native tooltip on hover). */
+.kitgenix-col-destination {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.kitgenix-table-actions {
+/* display:flex here doesn't break table layout – a table cell's outer
+   display stays table-cell (so column sizing/max-width still apply);
+   only the content inside becomes a flex row. Needed because the code
+   chip and the Copy button are different heights, and plain inline
+   flow only aligns them on the text baseline, not their vertical
+   center. */
+.kitgenix-col-short {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
+  max-width: 220px;
+  white-space: nowrap;
+}
+
+.kitgenix-col-short .kitgenix-code {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kitgenix-code {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--kitgenix-radius-sm);
+  background: var(--kitgenix-bg-light);
+  border: 1px solid var(--kitgenix-border-subtle);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--kitgenix-text-color);
+}
+
+.kitgenix-table-actions-col {
+  text-align: left !important;
+  min-width: 300px;
+}
+
+/* nowrap on purpose: with a definite min-width reserved on the column
+   above, these links should never need to run out of room. If a
+   viewport is too narrow regardless, .kitgenix-table-wrap's
+   overflow-x:auto scrolls the whole table rather than folding this
+   list into a multi-line stack. */
+.kitgenix-table-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+/* Thin dividers between action links (Edit | Duplicate | Check now | ...)
+   so a dense row of same-colored links doesn't read as one run-on phrase. */
+.kitgenix-table-actions a {
+  position: relative;
+  padding: 0 8px;
+}
+
+.kitgenix-table-actions a:first-child {
+  padding-left: 0;
+}
+
+.kitgenix-table-actions a:last-child {
+  padding-right: 0;
+}
+
+.kitgenix-table-actions a + a::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 12px;
+  background: var(--kitgenix-border-color);
 }
 
 .kitgenix-table-action-btn {
@@ -2005,11 +2151,31 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   height: 15px;
 }
 
+/* width: max-content (not just flex:0 0 auto) pins this block to its
+   natural content width by an explicit width value rather than relying
+   on flex-basis resolution – belt and braces against the select-width
+   override below losing any specificity/quirk fight. If the row is too
+   narrow for it alongside the search input and Filter button, it wraps
+   as one unit onto its own line rather than its two children stacking
+   on each other. */
 .kitgenix-search-bar-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+}
+
+/* The generic form-control rule forces every <select> to width:100%,
+   which is meaningless here without a container to be 100% of – pin an
+   explicit pixel width with !important so it always wins, instead of
+   depending on flex-basis math that a <select>'s special sizing
+   behavior can throw off. */
+.kitgenix-search-bar-filters select {
+  flex: none;
+  width: 160px !important;
 }
 
 .kitgenix-search-bar-actions {
@@ -2236,6 +2402,37 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
    container already provides. */
 .kitgenix-button-group:first-child {
   margin-top: 0;
+}
+
+/* The bulk-actions bar is its own <form>, and .kitgenix-button-group is
+   that form's first (and only) child – which zeroes its margin-top via
+   the :first-child rule above. Put the gap above/below the *form*
+   instead so it doesn't sit flush against the search/filter bar above
+   or the table below. */
+.kitgenix-links-bulk {
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+
+/* Same width:100% issue as the search-bar filters: left unchecked, the
+   bulk-action <select> (and its optional value field) balloon to fill
+   the row instead of sitting beside the Apply button. !important wins
+   over the generic form-control rule without depending on flex-basis
+   math that a <select>'s special sizing behavior can throw off. */
+.kitgenix-button-group select#kitgenix_bulk_action {
+  flex: none;
+  width: 200px !important;
+}
+
+.kitgenix-button-group #kitgenix_bulk_value {
+  flex: none;
+  width: 200px !important;
+}
+
+/* A little more breathing room than the default 10px between the select
+   and the Apply button in this specific bar. */
+.kitgenix-links-bulk .kitgenix-button-group {
+  gap: 14px;
 }
 
 .kitgenix-button-group-end {
@@ -2670,4 +2867,345 @@ html #wpbody-content > .wrap.kitgenix-admin-app,
   font-size: 15px;
   font-weight: 700;
   color: var(--kitgenix-text-color);
+}
+
+
+/* ═══════════════════════════════════════
+   HELP LINKS
+   The Help / community / follow cards that used to sit in a sidebar on every
+   tab now live inside the Help tab only, laid out as a row of cards.
+═══════════════════════════════════════ */
+
+.kitgenix-settings-content .kitgenix-settings-sidebar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--kitgenix-space-4);
+  margin-top: var(--kitgenix-space-6);
+}
+
+.kitgenix-settings-content .kitgenix-settings-sidebar .kitgenix-card {
+  margin-bottom: 0;
+}
+
+/* ═══════════════════════════════════════
+   SECTION NAV ("On this page")
+   Built by kitgenix-admin-tabs.js from the card headings of the active tab
+   when it has three or more sections. Sticky rail beside the content on
+   wide screens, a scrollable chip row above it on narrow ones.
+═══════════════════════════════════════ */
+
+.kitgenix-card,
+.kitgenix-support-page,
+[data-kitgenix-tab-panel] {
+  scroll-margin-top: var(--kitgenix-sticky-offset, 96px);
+}
+
+.kitgenix-section-nav[hidden] {
+  display: none !important;
+}
+
+.kitgenix-section-nav {
+  margin: 0 0 var(--kitgenix-space-4);
+  font-family: var(--kitgenix-font-body);
+}
+
+.kitgenix-section-nav-title {
+  display: none;
+  margin: 0 0 var(--kitgenix-space-2);
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--kitgenix-text-muted);
+}
+
+.kitgenix-section-nav-list {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.kitgenix-section-nav-list li {
+  margin: 0;
+  flex: none;
+}
+
+.kitgenix-section-nav-link {
+  display: block;
+  padding: 6px 12px;
+  border: 1px solid var(--kitgenix-border-color);
+  border-radius: var(--kitgenix-radius-pill);
+  background: var(--kitgenix-bg-white);
+  color: var(--kitgenix-text-color);
+  font-size: 13px;
+  line-height: 1.35;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--kitgenix-transition), color var(--kitgenix-transition), border-color var(--kitgenix-transition);
+}
+
+.kitgenix-section-nav-link:hover,
+.kitgenix-section-nav-link:focus-visible {
+  border-color: var(--kitgenix-brand);
+  color: var(--kitgenix-brand);
+  outline: none;
+  box-shadow: none;
+}
+
+.kitgenix-section-nav-link.is-active {
+  border-color: var(--kitgenix-brand);
+  background: var(--kitgenix-brand-light);
+  color: var(--kitgenix-brand);
+  font-weight: 600;
+}
+
+@media screen and (min-width: 1100px) {
+  .kitgenix-settings-layout.kitgenix-has-section-nav {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--kitgenix-space-6);
+  }
+
+  .kitgenix-has-section-nav > .kitgenix-section-nav {
+    position: sticky;
+    top: var(--kitgenix-sticky-offset, 96px);
+    max-height: calc(100vh - var(--kitgenix-sticky-offset, 96px) - var(--kitgenix-space-6));
+    overflow-y: auto;
+    margin: 0;
+    padding-top: 4px;
+  }
+
+  .kitgenix-has-section-nav .kitgenix-section-nav-title {
+    display: block;
+  }
+
+  .kitgenix-has-section-nav .kitgenix-section-nav-list {
+    flex-direction: column;
+    gap: 2px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .kitgenix-has-section-nav .kitgenix-section-nav-link {
+    border: 0;
+    border-left: 2px solid transparent;
+    border-radius: 0 var(--kitgenix-radius-sm) var(--kitgenix-radius-sm) 0;
+    background: transparent;
+    padding: 7px 10px;
+    white-space: normal;
+    color: var(--kitgenix-text-muted);
+  }
+
+  .kitgenix-has-section-nav .kitgenix-section-nav-link:hover,
+  .kitgenix-has-section-nav .kitgenix-section-nav-link:focus-visible {
+    color: var(--kitgenix-text-color);
+    background: var(--kitgenix-bg-light);
+  }
+
+  .kitgenix-has-section-nav .kitgenix-section-nav-link.is-active {
+    border-left-color: var(--kitgenix-brand);
+    background: var(--kitgenix-brand-subtle);
+    color: var(--kitgenix-brand);
+  }
+}
+
+/* ═══════════════════════════════════════
+   ADMIN NOTICES
+   Notices from WordPress and other plugins sit in their own area below the
+   header and above the cards (see normalizeNotices in
+   kitgenix-admin-tabs.js, and .wp-header-end, which WordPress uses to place
+   them). Notices marked .inline stay where the plugin put them.
+═══════════════════════════════════════ */
+
+.kitgenix-admin-notices {
+  box-sizing: border-box;
+  padding: 0 24px;
+}
+
+.kitgenix-admin-notices > .wp-header-end {
+  display: none;
+}
+
+.kitgenix-admin-notices:has(> :not(.wp-header-end)) {
+  margin-bottom: 16px;
+}
+
+.kitgenix-admin-app .kitgenix-admin-notices > :is(.notice, .error, .updated, .settings-error) {
+  margin: 0 0 8px !important;
+  border-radius: var(--kitgenix-radius-sm, 8px);
+  box-shadow: var(--kitgenix-shadow-sm);
+}
+
+.kitgenix-admin-app .kitgenix-admin-notices > :is(.notice, .error, .updated, .settings-error):last-child {
+  margin-bottom: 0 !important;
+}
+
+@media screen and (max-width: 782px) {
+  .kitgenix-admin-notices {
+    padding: 0 16px;
+  }
+}
+
+/* ═══════════════════════════════════════
+   SAVE DOCK
+   kitgenix-admin-tabs.js leaves a settings form's own Save button where it
+   is, at the very bottom. Once something changes, a small dock with Save
+   and Discard slides in at the side of the screen, and steps aside while
+   the bottom Save row is on screen. The dock submits the form through its
+   real Save button, so nothing changes server-side.
+═══════════════════════════════════════ */
+
+/* Bottom row: a plain note beside the real Save button, no box. */
+.kitgenix-save-row-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: var(--kitgenix-space-3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kitgenix-text-color);
+  vertical-align: middle;
+}
+
+.kitgenix-save-row-status[hidden] {
+  display: none !important;
+}
+
+.kitgenix-save-row-status::before,
+.kitgenix-save-dock-status::before {
+  content: "";
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kitgenix-warning);
+}
+
+/* Side dock */
+.kitgenix-save-dock-stack {
+  position: fixed;
+  inset-inline-end: 24px;
+  bottom: 24px;
+  z-index: 9990;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--kitgenix-space-2);
+  pointer-events: none;
+}
+
+.kitgenix-save-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 14px 16px;
+  border: 1px solid var(--kitgenix-border-color);
+  border-radius: var(--kitgenix-radius-md);
+  background: var(--kitgenix-bg-white);
+  box-shadow: var(--kitgenix-shadow-lg);
+  pointer-events: auto;
+  animation: kitgenix-save-dock-in 0.18s ease-out;
+}
+
+.kitgenix-save-dock[hidden] {
+  display: none !important;
+}
+
+.kitgenix-save-dock-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kitgenix-text-color);
+}
+
+.kitgenix-save-dock-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kitgenix-space-3);
+}
+
+.kitgenix-admin-app .kitgenix-save-dock-discard.button-link {
+  font-size: 13px;
+  color: var(--kitgenix-text-muted);
+  text-decoration: underline;
+}
+
+.kitgenix-admin-app .kitgenix-save-dock-discard.button-link:hover,
+.kitgenix-admin-app .kitgenix-save-dock-discard.button-link:focus-visible {
+  color: var(--kitgenix-text-color);
+}
+
+@keyframes kitgenix-save-dock-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+[dir="rtl"] .kitgenix-save-dock {
+  animation-name: kitgenix-save-dock-in-rtl;
+}
+
+@keyframes kitgenix-save-dock-in-rtl {
+  from { opacity: 0; transform: translateX(-16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kitgenix-save-dock {
+    animation: none;
+  }
+}
+
+/* Phones: the dock spans the bottom edge so it never covers fields sideways. */
+@media screen and (max-width: 782px) {
+  .kitgenix-save-dock-stack {
+    inset-inline: 12px;
+    bottom: 12px;
+    align-items: stretch;
+  }
+
+  .kitgenix-save-dock {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* ═══════════════════════════════════════
+   DEPENDENT SETTINGS
+   Settings that only matter while a parent toggle is on (see
+   data-kitgenix-depends-on / data-kitgenix-master-toggle in
+   kitgenix-admin-tabs.js) are dimmed and made inert while it is off. Inert
+   fields keep their values and are still submitted with the form.
+═══════════════════════════════════════ */
+
+.kitgenix-is-inactive {
+  opacity: 0.5;
+  transition: opacity var(--kitgenix-transition);
+}
+
+.kitgenix-is-inactive,
+.kitgenix-is-inactive * {
+  cursor: not-allowed;
+}
+
+.kitgenix-inactive-hint {
+  display: block;
+  margin-top: var(--kitgenix-space-2);
+  font-size: 12px;
+  color: var(--kitgenix-text-muted);
+}
+
+.kitgenix-inactive-hint[hidden] {
+  display: none;
 }

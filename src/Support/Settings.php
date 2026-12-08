@@ -22,13 +22,16 @@ final class Settings {
             'sync_custom_tabs' => 'no',
             'sync_rest_products' => 'yes',
             'sku_assisted_linking' => 'yes',
+            'coupon_assisted_linking' => 'yes',
             'checkout_inventory_validation' => 'yes',
             'inventory_fail_closed' => 'no',
             'auto_publish_new_products' => 'yes',
+            'rewrite_internal_links' => 'no',
             'allow_non_production_outbound' => 'no',
             'max_retries' => 8,
             'request_timeout' => 20,
             'log_retention_days' => 30,
+            'log_retention_hours' => null,
             'allow_remote_gateway_refunds' => 'no',
             'remove_data_on_uninstall' => 'no',
             'store_groups' => array(),
@@ -147,7 +150,7 @@ final class Settings {
         return array(
             'name' => 'Product name', 'slug' => 'Slug', 'status' => 'Status', 'featured' => 'Featured',
             'catalog_visibility' => 'Catalog visibility', 'description' => 'Description', 'short_description' => 'Short description',
-            'sku' => 'SKU', 'global_unique_id' => 'GTIN / unique ID', 'price' => 'Regular & sale prices', 'tax' => 'Tax',
+            'sku' => 'SKU', 'global_unique_id' => 'GTIN / unique ID', 'mpn' => 'MPN (manufacturer part number)', 'price' => 'Regular & sale prices', 'tax' => 'Tax',
             'inventory' => 'Inventory', 'backorders' => 'Backorders', 'low_stock' => 'Low-stock threshold', 'sold_individually' => 'Sold individually',
             'shipping' => 'Weight, dimensions & shipping class', 'reviews_allowed' => 'Reviews enabled', 'reviews' => 'Product reviews',
             'purchase_note' => 'Purchase note', 'downloads' => 'Downloads', 'categories' => 'Categories', 'tags' => 'Tags', 'brands' => 'Brands',
@@ -184,6 +187,21 @@ final class Settings {
 
     public function allowed_roles(): array {
         return array_values( array_unique( array_filter( array_map( 'sanitize_key', (array) $this->get( 'allowed_roles', array( 'administrator', 'shop_manager' ) ) ) ) ) );
+    }
+
+    /**
+     * How long to keep technical logs and finished sync event history, in hours.
+     * `log_retention_hours` is the canonical setting (set by the current Settings UI,
+     * with hour/day/month presets); a site whose stored option predates it only has
+     * the older whole-days `log_retention_days`, so that is converted to hours instead
+     * of being ignored.
+     */
+    public function log_retention_hours(): int {
+        $hours = $this->get( 'log_retention_hours', null );
+        if ( null !== $hours && '' !== $hours ) {
+            return max( 1, (int) $hours );
+        }
+        return max( 1, (int) $this->get( 'log_retention_days', 30 ) * 24 );
     }
 
     public function role(): string { return (string) $this->get( 'role', 'control' ); }

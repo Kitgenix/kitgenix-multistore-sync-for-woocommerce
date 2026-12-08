@@ -91,11 +91,6 @@ final class StoreRepository {
         $wpdb->update( $this->table, $data, array( 'uuid' => $uuid ) );
     }
 
-    public function mark_offline( string $uuid ): void {
-        global $wpdb;
-        $wpdb->update( $this->table, array( 'status' => 'offline', 'updated_at' => current_time( 'mysql', true ) ), array( 'uuid' => $uuid ) );
-    }
-
     public function capabilities( string|array $store ): array {
         if ( is_string( $store ) ) $store = $this->get( $store ) ?: array();
         $caps = $store['capabilities'] ?? array();

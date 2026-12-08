@@ -258,8 +258,9 @@ final class Schema {
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_fallback_reconcile' );
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_fallback_cleanup' );
         wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_prune_events' );
+        wp_clear_scheduled_hook( 'kitgenix_multistore_sync_for_woocommerce_maintenance_run' );
         if ( function_exists( 'as_unschedule_all_actions' ) ) {
-            foreach ( array( 'kitgenix_multistore_sync_for_woocommerce_health_check', 'kitgenix_multistore_sync_for_woocommerce_reconcile', 'kitgenix_multistore_sync_for_woocommerce_cleanup', 'kitgenix_multistore_sync_for_woocommerce_prune_events' ) as $hook ) {
+            foreach ( array( 'kitgenix_multistore_sync_for_woocommerce_health_check', 'kitgenix_multistore_sync_for_woocommerce_reconcile', 'kitgenix_multistore_sync_for_woocommerce_cleanup', 'kitgenix_multistore_sync_for_woocommerce_prune_events', 'kitgenix_multistore_sync_for_woocommerce_maintenance_run' ) as $hook ) {
                 as_unschedule_all_actions( $hook, array(), 'kitgenix-multistore-sync-for-woocommerce' );
             }
         }

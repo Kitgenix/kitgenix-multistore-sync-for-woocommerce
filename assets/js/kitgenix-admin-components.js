@@ -91,14 +91,57 @@
     }
   }
 
+  var FOCUSABLE_SELECTOR = 'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
   function getFocusable(container) {
     if (!container) return null;
     try {
-      return container.querySelector(
-        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      );
+      return container.querySelector(FOCUSABLE_SELECTOR);
     } catch (_e) {
       return null;
+    }
+  }
+
+  function getFocusableList(container) {
+    if (!container) return [];
+    try {
+      return toArray(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(function (el) {
+        // offsetParent is null for display:none elements (and, incidentally, for
+        // fixed-position ones – not a concern for anything inside a modal dialog).
+        return el.offsetParent !== null;
+      });
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  /**
+   * Keep keyboard focus inside the top-most open modal's dialog while Tab/Shift+Tab
+   * is pressed, so aria-modal="true" (set in markup) actually holds true for assistive
+   * tech and keyboard users instead of leaking focus into the page behind the modal.
+   */
+  function trapModalTab(e) {
+    if (!openModalStack.length) return;
+
+    var modal = openModalStack[openModalStack.length - 1];
+    var dialog = modal.querySelector('.kitgenix-modal-dialog') || modal;
+    var focusable = getFocusableList(dialog);
+    if (!focusable.length) return;
+
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    var active = document.activeElement;
+
+    if (e.shiftKey) {
+      if (active === first || !dialog.contains(active)) {
+        e.preventDefault();
+        try { last.focus(); } catch (_e) {}
+      }
+    } else {
+      if (active === last || !dialog.contains(active)) {
+        e.preventDefault();
+        try { first.focus(); } catch (_e) {}
+      }
     }
   }
 
@@ -267,57 +310,122 @@
 
   /* ─────────────────────────────────────
      Live table search / filter
+
+     A table can combine a free-text search input (data-kitgenix-table-search)
+     with any number of structured dropdown filters (data-kitgenix-table-filter
+     ="fieldname", matching a data-fieldname attribute on each row). Both kinds
+     of control resolve to the same table container and share one visibility
+     state on it (container.kitgenixFilterState), so e.g. typing in the search
+     box and picking "Failed" from an Outcome dropdown narrow the same rows
+     together rather than fighting over data-kitgenix-search-hidden.
   ───────────────────────────────────── */
+
+  function getFilterTargetContainer(el) {
+    var targetSelector = el.getAttribute('data-kitgenix-table-search-target') || el.getAttribute('data-kitgenix-table-filter-target');
+    var container = null;
+    if (targetSelector) {
+      try { container = document.querySelector(targetSelector); } catch (_e) {}
+    }
+    if (!container) {
+      container = (el.closest && el.closest('.kitgenix-table-wrap')) || null;
+    }
+    return container;
+  }
+
+  function timeFilterCutoff(value) {
+    var now = Math.floor(Date.now() / 1000);
+    switch (value) {
+      case '1h': return now - 3600;
+      case '24h': return now - 86400;
+      case '7d': return now - (86400 * 7);
+      case '30d': return now - (86400 * 30);
+      default: return 0;
+    }
+  }
+
+  function recomputeTableVisibility(container) {
+    try {
+      if (!container) return;
+      var rows = toArray(container.querySelectorAll('[data-kitgenix-table-row]'));
+      if (!rows.length) {
+        rows = toArray(container.querySelectorAll('tbody tr'));
+      }
+
+      var state = container.kitgenixFilterState || { query: '', filters: {} };
+      var query = (state.query || '').trim().toLowerCase();
+      var filters = state.filters || {};
+      var anyFilterActive = !!query;
+      for (var fk in filters) {
+        if (Object.prototype.hasOwnProperty.call(filters, fk) && filters[fk]) {
+          anyFilterActive = true;
+        }
+      }
+
+      var visible = 0;
+      rows.forEach(function (row) {
+        var match = true;
+
+        if (query) {
+          var text = (row.textContent || '').toLowerCase();
+          match = text.indexOf(query) !== -1;
+        }
+
+        if (match) {
+          for (var key in filters) {
+            if (!Object.prototype.hasOwnProperty.call(filters, key)) continue;
+            var val = filters[key];
+            if (!val || key === 'time') continue;
+            if (row.getAttribute('data-' + key) !== val) {
+              match = false;
+              break;
+            }
+          }
+        }
+
+        if (match && filters.time) {
+          var cutoff = timeFilterCutoff(filters.time);
+          if (cutoff) {
+            var ts = parseInt(row.getAttribute('data-time') || '0', 10);
+            if (!ts || ts < cutoff) match = false;
+          }
+        }
+
+        row.setAttribute('data-kitgenix-search-hidden', match ? '0' : '1');
+        // Non-matches are always hidden immediately here. Matches, when
+        // pagination owns this table, are left alone – pagination.reset()
+        // below decides which of the matching rows fall on the current
+        // page, so the two features don't fight over the same row.
+        if (!match) {
+          row.style.display = 'none';
+        } else if (!container.kitgenixPaginate) {
+          row.style.display = '';
+        }
+        if (match) visible++;
+      });
+
+      var emptyEl = container.querySelector('[data-kitgenix-table-empty]');
+      if (emptyEl) {
+        emptyEl.style.display = (anyFilterActive && visible === 0) ? '' : 'none';
+      }
+
+      if (container.kitgenixPaginate) {
+        container.kitgenixPaginate.reset();
+      }
+    } catch (_eRun) {}
+  }
 
   function bindTableSearch(input) {
     try {
       if (!input || input.getAttribute('data-kitgenix-bound') === '1') return;
       input.setAttribute('data-kitgenix-bound', '1');
 
-      var targetSelector = input.getAttribute('data-kitgenix-table-search-target');
-      var container = null;
-      if (targetSelector) {
-        try { container = document.querySelector(targetSelector); } catch (_e) {}
-      }
-      if (!container) {
-        container = (input.closest && input.closest('.kitgenix-table-wrap')) || document;
-      }
+      var container = getFilterTargetContainer(input);
       if (!container) return;
+      container.kitgenixFilterState = container.kitgenixFilterState || { query: '', filters: {} };
 
       function run() {
-        try {
-          var query = (input.value || '').trim().toLowerCase();
-          var rows = toArray(container.querySelectorAll('[data-kitgenix-table-row]'));
-          if (!rows.length) {
-            rows = toArray(container.querySelectorAll('tbody tr'));
-          }
-
-          var visible = 0;
-          rows.forEach(function (row) {
-            var text = (row.textContent || '').toLowerCase();
-            var match = !query || text.indexOf(query) !== -1;
-            row.setAttribute('data-kitgenix-search-hidden', match ? '0' : '1');
-            // Non-matches are always hidden immediately here. Matches, when
-            // pagination owns this table, are left alone – pagination.reset()
-            // below decides which of the matching rows fall on the current
-            // page, so the two features don't fight over the same row.
-            if (!match) {
-              row.style.display = 'none';
-            } else if (!container.kitgenixPaginate) {
-              row.style.display = '';
-            }
-            if (match) visible++;
-          });
-
-          var emptyEl = container.querySelector('[data-kitgenix-table-empty]');
-          if (emptyEl) {
-            emptyEl.style.display = (query && visible === 0) ? '' : 'none';
-          }
-
-          if (container.kitgenixPaginate) {
-            container.kitgenixPaginate.reset();
-          }
-        } catch (_eRun) {}
+        container.kitgenixFilterState.query = input.value || '';
+        recomputeTableVisibility(container);
       }
 
       input.addEventListener('input', run);
@@ -330,6 +438,33 @@
       var scope = root || document;
       var inputs = toArray(scope.querySelectorAll('[data-kitgenix-table-search]'));
       inputs.forEach(bindTableSearch);
+    } catch (_e) {}
+  }
+
+  function bindTableFilterSelect(select) {
+    try {
+      if (!select || select.getAttribute('data-kitgenix-bound') === '1') return;
+      select.setAttribute('data-kitgenix-bound', '1');
+
+      var field = select.getAttribute('data-kitgenix-table-filter');
+      if (!field) return;
+
+      var container = getFilterTargetContainer(select);
+      if (!container) return;
+      container.kitgenixFilterState = container.kitgenixFilterState || { query: '', filters: {} };
+
+      select.addEventListener('change', function () {
+        container.kitgenixFilterState.filters[field] = select.value || '';
+        recomputeTableVisibility(container);
+      });
+    } catch (_e) {}
+  }
+
+  function initTableFilters(root) {
+    try {
+      var scope = root || document;
+      var selects = toArray(scope.querySelectorAll('[data-kitgenix-table-filter]'));
+      selects.forEach(bindTableFilterSelect);
     } catch (_e) {}
   }
 
@@ -486,6 +621,11 @@
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' || e.key === 'Esc') {
           closeTopModal();
+          return;
+        }
+
+        if (e.key === 'Tab') {
+          trapModalTab(e);
         }
       });
     } catch (_e2) {}
@@ -504,6 +644,7 @@
       initCollapsibleStates(root);
       initTablePagination(root);
       initTableSearch(root);
+      initTableFilters(root);
     } catch (_e) {}
   }
 

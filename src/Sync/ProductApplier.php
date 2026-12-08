@@ -4,13 +4,16 @@ namespace Kitgenix\MultiStore\Sync;
 use Kitgenix\MultiStore\Media\NetworkMedia;
 use Kitgenix\MultiStore\Pricing\PriceCalculator;
 use Kitgenix\MultiStore\Repository\MappingRepository;
+use Kitgenix\MultiStore\Repository\StoreRepository;
 use Kitgenix\MultiStore\Support\Context;
 use Kitgenix\MultiStore\Support\Logger;
 use Kitgenix\MultiStore\Support\Settings;
 use Kitgenix\MultiStore\Support\Uuid;
 
 final class ProductApplier {
-    public function __construct( private MappingRepository $mappings, private Settings $settings, private Logger $logger, private NetworkMedia $media ) {}
+    private ?array $network_hosts_cache = null;
+
+    public function __construct( private MappingRepository $mappings, private Settings $settings, private Logger $logger, private NetworkMedia $media, private StoreRepository $stores ) {}
 
     public function apply( array $p, int $revision ): array|\WP_Error {
         if ( empty( $p['network_id'] ) ) return new \WP_Error( 'kitgenix_multistore_sync_for_woocommerce_product_network_id', 'Product payload is missing a network ID.' );
@@ -71,14 +74,17 @@ final class ProductApplier {
                 }
                 if ( $allowed( 'featured' ) ) { $v = ! empty( $p['featured'] ); if ( $is_new || ! $this->eq( $product->get_featured(), $v ) ) { $product->set_featured( $v ); $changed = true; } }
                 if ( $allowed( 'catalog_visibility' ) ) { $v = (string) ( $p['catalog_visibility'] ?? 'visible' ); if ( $is_new || ! $this->eq( $product->get_catalog_visibility(), $v ) ) { $product->set_catalog_visibility( $v ); $changed = true; } }
-                if ( $allowed( 'description' ) ) { $v = wp_kses_post( (string) ( $p['description'] ?? '' ) ); if ( $is_new || ! $this->eq( $product->get_description(), $v ) ) { $product->set_description( $v ); $changed = true; } }
-                if ( $allowed( 'short_description' ) ) { $v = wp_kses_post( (string) ( $p['short_description'] ?? '' ) ); if ( $is_new || ! $this->eq( $product->get_short_description(), $v ) ) { $product->set_short_description( $v ); $changed = true; } }
+                if ( $allowed( 'description' ) ) { $v = $this->rewrite_links( wp_kses_post( (string) ( $p['description'] ?? '' ) ) ); if ( $is_new || ! $this->eq( $product->get_description(), $v ) ) { $product->set_description( $v ); $changed = true; } }
+                if ( $allowed( 'short_description' ) ) { $v = $this->rewrite_links( wp_kses_post( (string) ( $p['short_description'] ?? '' ) ) ); if ( $is_new || ! $this->eq( $product->get_short_description(), $v ) ) { $product->set_short_description( $v ); $changed = true; } }
                 if ( $allowed( 'sku' ) ) {
                     $sku = wc_clean( (string) ( $p['sku'] ?? '' ) );
                     if ( ( ! $sku || wc_product_has_unique_sku( $product->get_id(), $sku ) ) && ( $is_new || ! $this->eq( $product->get_sku(), $sku ) ) ) { $product->set_sku( $sku ); $changed = true; }
                 }
                 if ( method_exists( $product, 'set_global_unique_id' ) && $allowed( 'global_unique_id' ) ) {
                     $v = wc_clean( (string) ( $p['global_unique_id'] ?? '' ) ); if ( $is_new || ! $this->eq( $product->get_global_unique_id(), $v ) ) { $product->set_global_unique_id( $v ); $changed = true; }
+                }
+                if ( method_exists( $product, 'set_mpn' ) && array_key_exists( 'mpn', $p ) && $allowed( 'mpn' ) ) {
+                    $v = wc_clean( (string) $p['mpn'] ); if ( $is_new || ! $this->eq( $product->get_mpn(), $v ) ) { $product->set_mpn( $v ); $changed = true; }
                 }
                 if ( $allowed( 'price', 'price' ) && ( $is_new || $this->price_group_differs( $product, $p ) ) ) {
                     $product->set_regular_price( wc_format_decimal( $p['regular_price'] ?? '' ) ); $product->set_sale_price( wc_format_decimal( $p['sale_price'] ?? '' ) );
@@ -88,7 +94,15 @@ final class ProductApplier {
                 if ( $allowed( 'tax', 'tax' ) && ( $is_new || ! $this->eq( $product->get_tax_status(), (string) ( $p['tax_status'] ?? 'taxable' ) ) || ! $this->eq( $product->get_tax_class(), (string) ( $p['tax_class'] ?? '' ) ) ) ) {
                     $product->set_tax_status( (string) ( $p['tax_status'] ?? 'taxable' ) ); $product->set_tax_class( (string) ( $p['tax_class'] ?? '' ) ); $changed = true;
                 }
-                if ( $allowed( 'inventory', 'inventory' ) && ( $is_new || ( ! $dedicated_inventory_sync && $this->inventory_group_differs( $product, $p ) ) ) ) {
+                // The ledger is only the authority for an item that actually manages its own
+                // quantity. A variable product's parent normally does not (stock lives on its
+                // variations), so its own stock_status is a rollup InventorySync never touches -
+                // skipping it here too (as the dedicated-sync check alone used to) left it stale
+                // forever, since nothing else re-applies it until a variation structurally
+                // changes. Only defer to the ledger when this payload's manage_stock is actually
+                // true for this object.
+                $inventory_owned_by_ledger = $dedicated_inventory_sync && ! empty( $p['manage_stock'] );
+                if ( $allowed( 'inventory', 'inventory' ) && ( $is_new || ( ! $inventory_owned_by_ledger && $this->inventory_group_differs( $product, $p ) ) ) ) {
                     $product->set_manage_stock( ! empty( $p['manage_stock'] ) );
                     if ( ! empty( $p['manage_stock'] ) ) $product->set_stock_quantity( null === ( $p['stock_quantity'] ?? null ) ? null : wc_stock_amount( $p['stock_quantity'] ) );
                     $product->set_stock_status( (string) ( $p['stock_status'] ?? 'instock' ) ); $changed = true;
@@ -98,7 +112,7 @@ final class ProductApplier {
                 if ( $allowed( 'sold_individually', 'inventory' ) ) { $v = ! empty( $p['sold_individually'] ); if ( $is_new || ! $this->eq( $product->get_sold_individually(), $v ) ) { $product->set_sold_individually( $v ); $changed = true; } }
                 if ( $allowed( 'shipping', 'shipping' ) && ( $is_new || $this->shipping_group_differs( $product, $p ) ) ) { $this->set_shipping( $product, $p ); $changed = true; }
                 if ( $allowed( 'reviews_allowed', 'misc' ) ) { $v = ! empty( $p['reviews_allowed'] ); if ( $is_new || ! $this->eq( $product->get_reviews_allowed(), $v ) ) { $product->set_reviews_allowed( $v ); $changed = true; } }
-                if ( $allowed( 'purchase_note', 'misc' ) ) { $v = wp_kses_post( (string) ( $p['purchase_note'] ?? '' ) ); if ( $is_new || ! $this->eq( $product->get_purchase_note(), $v ) ) { $product->set_purchase_note( $v ); $changed = true; } }
+                if ( $allowed( 'purchase_note', 'misc' ) ) { $v = $this->rewrite_links( wp_kses_post( (string) ( $p['purchase_note'] ?? '' ) ) ); if ( $is_new || ! $this->eq( $product->get_purchase_note(), $v ) ) { $product->set_purchase_note( $v ); $changed = true; } }
                 if ( $allowed( 'downloads', 'downloads' ) && ( $is_new || $this->downloadable_group_differs( $product, $p ) ) ) {
                     $product->set_virtual( ! empty( $p['virtual'] ) ); $product->set_downloadable( ! empty( $p['downloadable'] ) ); $product->set_download_limit( (int) ( $p['download_limit'] ?? -1 ) ); $product->set_download_expiry( (int) ( $p['download_expiry'] ?? -1 ) );
                     $changed = true;
@@ -240,6 +254,86 @@ final class ProductApplier {
         return '' === $formatted || '-0' === $formatted ? '0' : $formatted;
     }
 
+    /* ---------------------------------------------------------------------
+     * Internal link rewriting. When a synced rich-text field (description,
+     * short description, purchase note, term description, review, or any
+     * custom meta/tab content) contains an href/src pointing at another
+     * connected store's own domain - e.g. a product-to-product link authored
+     * on the Control store - this rewrites it to point at the LOCAL store's
+     * domain instead, so a shopper never gets bounced to the wrong country's
+     * site. The equivalent local page is resolved by slug (via get_page_by_path())
+     * so it survives differing permalink structures between stores (e.g.
+     * store.co.uk/product/product-1 -> store.ie/product-1); if no local match
+     * exists yet, only the scheme/host are swapped and the original path is kept.
+     * ------------------------------------------------------------------- */
+
+    private function rewrite_links_deep( mixed $value ): mixed {
+        if ( is_string( $value ) ) return $this->rewrite_links( $value );
+        if ( is_array( $value ) ) { foreach ( $value as $k => $v ) $value[ $k ] = $this->rewrite_links_deep( $v ); return $value; }
+        return $value;
+    }
+
+    private function rewrite_links( string $html ): string {
+        if ( '' === $html || 'yes' !== $this->settings->get( 'rewrite_internal_links', 'no' ) ) return $html;
+        if ( false === stripos( $html, 'href' ) && false === stripos( $html, 'src' ) ) return $html;
+        $hosts = $this->network_hosts();
+        if ( ! $hosts ) return $html;
+        $local_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+        return (string) preg_replace_callback(
+            '/\b(href|src)(\s*=\s*)(["\'])(https?:\/\/[^"\']+)\3/i',
+            function( array $m ) use ( $hosts, $local_host ): string {
+                return $m[1] . $m[2] . $m[3] . $this->rewrite_url( $m[4], $hosts, $local_host ) . $m[3];
+            },
+            $html
+        );
+    }
+
+    private function network_hosts(): array {
+        if ( null !== $this->network_hosts_cache ) return $this->network_hosts_cache;
+        $hosts = array();
+        foreach ( $this->stores->all() as $store ) {
+            $host = strtolower( (string) wp_parse_url( (string) ( $store['url'] ?? '' ), PHP_URL_HOST ) );
+            if ( $host ) $hosts[] = $host;
+        }
+        return $this->network_hosts_cache = array_values( array_unique( $hosts ) );
+    }
+
+    private function rewrite_url( string $url, array $hosts, string $local_host ): string {
+        $parts = wp_parse_url( $url ); $host = strtolower( (string) ( $parts['host'] ?? '' ) );
+        $bare = static fn( string $h ): string => preg_replace( '/^www\./', '', $h );
+        if ( ! $host || $bare( $host ) === $bare( $local_host ) ) return $url;
+        $matched = false; foreach ( $hosts as $h ) { if ( $bare( $host ) === $bare( $h ) ) { $matched = true; break; } }
+        if ( ! $matched ) return $url;
+
+        $path = (string) ( $parts['path'] ?? '/' );
+        $local_id = $this->resolve_local_slug( $path );
+        $target = $local_id ? (string) get_permalink( $local_id ) : '';
+        if ( ! $target ) { $scheme = (string) wp_parse_url( home_url(), PHP_URL_SCHEME ) ?: 'https'; $target = $scheme . '://' . $local_host . $path; }
+
+        if ( ! empty( $parts['query'] ) ) $target = rtrim( $target, '/' ) . '?' . $parts['query'];
+        if ( ! empty( $parts['fragment'] ) ) $target .= '#' . $parts['fragment'];
+        return $target;
+    }
+
+    /**
+     * Resolves a URL path to a local post. Products/posts are matched on their
+     * leaf slug (the typical, non-hierarchical case); pages are additionally
+     * tried against the full path, since a page can be nested under a parent.
+     */
+    private function resolve_local_slug( string $path ): int {
+        $segments = array_values( array_filter( explode( '/', trim( $path, '/' ) ) ) );
+        if ( ! $segments ) return 0;
+        $decoded = array_map( static fn( $s ): string => sanitize_title( rawurldecode( (string) $s ) ), $segments );
+        $leaf = (string) end( $decoded );
+        if ( ! $leaf ) return 0;
+        foreach ( array( 'product', 'post' ) as $post_type ) {
+            $found = get_page_by_path( $leaf, OBJECT, $post_type );
+            if ( $found ) return (int) $found->ID;
+        }
+        $found = get_page_by_path( implode( '/', $decoded ), OBJECT, 'page' );
+        return $found ? (int) $found->ID : 0;
+    }
+
     private function ids_differ( array $a, array $b ): bool {
         $a = array_map( 'intval', $a ); $b = array_map( 'intval', $b ); sort( $a ); sort( $b ); return $a !== $b;
     }
@@ -263,9 +357,10 @@ final class ProductApplier {
     private function upsert_term( string $tax, array $item, int $parent ): int {
         $slug = sanitize_title( (string) ( $item['slug'] ?? $item['name'] ?? '' ) ); if ( ! $slug ) return $parent;
         $term = get_term_by( 'slug', $slug, $tax );
-        $args = array( 'slug' => $slug, 'parent' => $parent, 'description' => wp_kses_post( (string) ( $item['description'] ?? '' ) ) );
+        $description = $this->rewrite_links( wp_kses_post( (string) ( $item['description'] ?? '' ) ) );
+        $args = array( 'slug' => $slug, 'parent' => $parent, 'description' => $description );
         if ( ! $term ) { $made = wp_insert_term( sanitize_text_field( (string) ( $item['name'] ?? $slug ) ), $tax, $args ); if ( ! is_wp_error( $made ) ) $term = get_term( (int) $made['term_id'], $tax ); }
-        elseif ( (int) $term->parent !== $parent || $term->description !== (string) ( $item['description'] ?? '' ) || $term->name !== (string) ( $item['name'] ?? $term->name ) ) {
+        elseif ( (int) $term->parent !== $parent || $term->description !== $description || $term->name !== (string) ( $item['name'] ?? $term->name ) ) {
             wp_update_term( $term->term_id, $tax, array_merge( $args, array( 'name' => sanitize_text_field( (string) ( $item['name'] ?? $term->name ) ) ) ) );
             $term = get_term( $term->term_id, $tax );
         }
@@ -336,9 +431,13 @@ final class ProductApplier {
                     'order_by' => 'menu_order',
                     'has_archives' => false,
                 ) );
-                if ( is_wp_error( $created ) ) throw new \RuntimeException( 'Could not create global WooCommerce attribute: ' . esc_html( $created->get_error_message() ) );
+                // WooCommerce 11.4+ reports a slug another delivery created moments ago as an error;
+                // that attribute exists now, so fall through to the normal retry below.
+                if ( is_wp_error( $created ) && 'invalid_product_attribute_slug_already_exists' !== $created->get_error_code() ) throw new \RuntimeException( 'Could not create global WooCommerce attribute: ' . esc_html( $created->get_error_message() ) );
                 delete_transient( 'wc_attribute_taxonomies' );
             }
+            // WooCommerce 11.4+ registers the new taxonomy immediately, so carry on in this delivery.
+            if ( taxonomy_exists( $name ) ) continue;
             // WooCommerce registers newly-created attribute taxonomies on the next request.
             throw new \RuntimeException( sprintf( 'Global WooCommerce attribute %s was created; this delivery will retry after the taxonomy is registered.', esc_html( $name ) ) );
         }
@@ -426,8 +525,9 @@ final class ProductApplier {
             $group = ( str_starts_with( $key, '_rank_math_' ) || str_starts_with( $key, 'rank_math_' ) || str_starts_with( $key, '_yoast_' ) ) ? 'seo' : ( $this->integration_meta( $key ) ? 'integration_data' : 'custom_meta' );
             if ( ! $allowed( $group, 'seo' === $group ? 'seo' : $group ) ) continue;
             if ( array_key_exists( $key, $meta ) ) {
-                if ( $this->eq( get_post_meta( $product_id, $key, true ), $meta[ $key ] ) ) continue;
-                update_post_meta( $product_id, $key, wp_slash( $meta[ $key ] ) );
+                $value = $this->rewrite_links_deep( $meta[ $key ] );
+                if ( $this->eq( get_post_meta( $product_id, $key, true ), $value ) ) continue;
+                update_post_meta( $product_id, $key, wp_slash( $value ) );
             } elseif ( metadata_exists( 'post', $product_id, $key ) ) {
                 delete_post_meta( $product_id, $key );
             }
@@ -458,13 +558,19 @@ final class ProductApplier {
             if ( method_exists( $variation, 'set_global_unique_id' ) && StorePolicy::allows( $parent_payload, 'global_unique_id' ) && ! in_array( 'global_unique_id', $local_overrides, true ) ) {
                 $v_guid = wc_clean( (string) ( $v['global_unique_id'] ?? '' ) ); if ( $is_new_variation || ! $this->eq( $variation->get_global_unique_id(), $v_guid ) ) { $variation->set_global_unique_id( $v_guid ); $changed = true; }
             }
+            if ( method_exists( $variation, 'set_mpn' ) && array_key_exists( 'mpn', $v ) && StorePolicy::allows( $parent_payload, 'mpn' ) && ! in_array( 'mpn', $local_overrides, true ) ) {
+                $v_mpn = wc_clean( (string) $v['mpn'] ); if ( $is_new_variation || ! $this->eq( $variation->get_mpn(), $v_mpn ) ) { $variation->set_mpn( $v_mpn ); $changed = true; }
+            }
             if ( StorePolicy::allows( $parent_payload, 'price' ) && ! in_array( 'price', $local_overrides, true ) && ( $is_new_variation || $this->price_group_differs( $variation, $v ) ) ) {
                 $variation->set_regular_price( wc_format_decimal( $v['regular_price'] ?? '' ) ); $variation->set_sale_price( wc_format_decimal( $v['sale_price'] ?? '' ) );
                 $variation->set_date_on_sale_from( ! empty( $v['date_on_sale_from'] ) ? $v['date_on_sale_from'] : null ); $variation->set_date_on_sale_to( ! empty( $v['date_on_sale_to'] ) ? $v['date_on_sale_to'] : null );
                 $changed = true;
             }
             if ( StorePolicy::allows( $parent_payload, 'tax' ) ) { $tax_class = (string) ( $v['tax_class'] ?? '' ); if ( $is_new_variation || ! $this->eq( $variation->get_tax_class(), $tax_class ) ) { $variation->set_tax_class( $tax_class ); $changed = true; } }
-            if ( StorePolicy::allows( $parent_payload, 'inventory' ) && ! in_array( 'inventory', $local_overrides, true ) && ( $is_new_variation || ( ! $dedicated_inventory_sync && $this->inventory_group_differs( $variation, $v ) ) ) ) {
+            // See the matching note in apply() above: only defer to the ledger when this
+            // variation's payload actually manages its own quantity.
+            $variation_inventory_owned_by_ledger = $dedicated_inventory_sync && ! empty( $v['manage_stock'] );
+            if ( StorePolicy::allows( $parent_payload, 'inventory' ) && ! in_array( 'inventory', $local_overrides, true ) && ( $is_new_variation || ( ! $variation_inventory_owned_by_ledger && $this->inventory_group_differs( $variation, $v ) ) ) ) {
                 $variation->set_manage_stock( ! empty( $v['manage_stock'] ) );
                 if ( ! empty( $v['manage_stock'] ) ) $variation->set_stock_quantity( null === ( $v['stock_quantity'] ?? null ) ? null : wc_stock_amount( $v['stock_quantity'] ) );
                 $variation->set_stock_status( (string) ( $v['stock_status'] ?? 'instock' ) ); $changed = true;
@@ -515,20 +621,27 @@ final class ProductApplier {
         if ( $structure_changed || $trashed ) \WC_Product_Variable::sync( $parent->get_id() );
     }
 
+    /**
+     * Seeds/updates reviews bundled with a product payload - this is a best-effort
+     * backfill (useful mainly for reviews that predate ReviewSync tracking them), not
+     * the authoritative review channel. It deliberately never deletes a local review
+     * that is absent from the incoming list: that list is only ever a snapshot of the
+     * SENDER's reviews at build time, and a review a connected store's own customer
+     * just posted lives only on that store until ReviewSync::receive_upsert() relays
+     * it onward - a routine, unrelated product sync (e.g. a price change) landing on
+     * that same store in the meantime used to wipe the brand-new review right back
+     * out, which is exactly why reviews only ever appeared to flow one way (out from
+     * Control, never reliably back in from a connected store). Deletion is instead
+     * handled exclusively, atomically and immediately by ReviewSync::receive_delete().
+     */
     private function apply_reviews( int $product_id, array $reviews ): void {
-        $incoming = array();
         foreach ( array_slice( $reviews, 0, 500 ) as $review ) {
-            if ( ! is_array( $review ) ) continue; $uuid = sanitize_text_field( (string) ( $review['network_id'] ?? '' ) ); if ( ! wp_is_uuid( $uuid ) ) continue; $incoming[] = $uuid;
+            if ( ! is_array( $review ) ) continue; $uuid = sanitize_text_field( (string) ( $review['network_id'] ?? '' ) ); if ( ! wp_is_uuid( $uuid ) ) continue;
             $comments = get_comments( array( 'post_id' => $product_id, 'meta_key' => '_kitgenix_multistore_sync_for_woocommerce_review_network_id', 'meta_value' => $uuid, 'number' => 1, 'status' => 'all' ) );  // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- get_comments() has no other way to look up a review by this plugin's own network-UUID comment meta; scope is already bounded to a single product (post_id) and number=>1.
-            $data = array( 'comment_post_ID' => $product_id, 'comment_author' => sanitize_text_field( (string) ( $review['author'] ?? 'Customer' ) ), 'comment_content' => wp_kses_post( (string) ( $review['content'] ?? '' ) ), 'comment_type' => 'review', 'comment_approved' => sanitize_text_field( (string) ( $review['approved'] ?? '1' ) ), 'comment_date_gmt' => sanitize_text_field( (string) ( $review['date_gmt'] ?? current_time( 'mysql', true ) ) ), 'comment_date' => get_date_from_gmt( sanitize_text_field( (string) ( $review['date_gmt'] ?? current_time( 'mysql', true ) ) ) ) );
+            $data = array( 'comment_post_ID' => $product_id, 'comment_author' => sanitize_text_field( (string) ( $review['author'] ?? 'Customer' ) ), 'comment_content' => $this->rewrite_links( wp_kses_post( (string) ( $review['content'] ?? '' ) ) ), 'comment_type' => 'review', 'comment_approved' => sanitize_text_field( (string) ( $review['approved'] ?? '1' ) ), 'comment_date_gmt' => sanitize_text_field( (string) ( $review['date_gmt'] ?? current_time( 'mysql', true ) ) ), 'comment_date' => get_date_from_gmt( sanitize_text_field( (string) ( $review['date_gmt'] ?? current_time( 'mysql', true ) ) ) ) );
             if ( $comments ) { $data['comment_ID'] = $comments[0]->comment_ID; wp_update_comment( wp_slash( $data ) ); $cid = (int) $comments[0]->comment_ID; }
             else { $cid = (int) wp_insert_comment( wp_slash( $data ) ); update_comment_meta( $cid, '_kitgenix_multistore_sync_for_woocommerce_review_network_id', $uuid ); }
             if ( $cid ) { update_comment_meta( $cid, 'rating', max( 0, min( 5, (int) ( $review['rating'] ?? 0 ) ) ) ); update_comment_meta( $cid, 'verified', ! empty( $review['verified'] ) ? 1 : 0 ); }
-        }
-        $network_comments = get_comments( array( 'post_id' => $product_id, 'meta_key' => '_kitgenix_multistore_sync_for_woocommerce_review_network_id', 'number' => 0, 'status' => 'all' ) );  // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- get_comments() has no other way to enumerate this plugin's own network-synced reviews for reconciliation; scope is already bounded to a single product (post_id).
-        foreach ( $network_comments as $network_comment ) {
-            $uuid = (string) get_comment_meta( $network_comment->comment_ID, '_kitgenix_multistore_sync_for_woocommerce_review_network_id', true );
-            if ( wp_is_uuid( $uuid ) && ! in_array( $uuid, $incoming, true ) ) wp_delete_comment( $network_comment->comment_ID, true );
         }
         \WC_Comments::clear_transients( $product_id );
     }

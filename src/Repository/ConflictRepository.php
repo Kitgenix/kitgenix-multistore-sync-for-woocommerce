@@ -23,7 +23,8 @@ final class ConflictRepository {
         if($existing){$wpdb->update($this->table,$data,array('conflict_uuid'=>$existing));return$existing;}
         $uuid=Uuid::make();$wpdb->insert($this->table,array_merge($data,array('conflict_uuid'=>$uuid,'event_uuid'=>$event_uuid,'store_uuid'=>$store_uuid,'conflict_type'=>$type,'status'=>'open')));return$uuid;
     }
-    public function recent(int $limit=100,string $status=''):array{global $wpdb;$limit=max(1,min(500,$limit));if($status){return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$this->table} WHERE status=%s ORDER BY id DESC LIMIT %d",sanitize_key($status),$limit),ARRAY_A)?:array();}return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$this->table} ORDER BY id DESC LIMIT %d",$limit),ARRAY_A)?:array();}
+    public function recent(int $limit=100,string $status='',int $offset=0):array{global $wpdb;$limit=max(1,min(500,$limit));if($status){return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$this->table} WHERE status=%s ORDER BY id DESC LIMIT %d OFFSET %d",sanitize_key($status),$limit,$offset),ARRAY_A)?:array();}return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$this->table} ORDER BY id DESC LIMIT %d OFFSET %d",$limit,$offset),ARRAY_A)?:array();}
+    public function count(string $status=''):int{global $wpdb;if($status){return (int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$this->table} WHERE status=%s",sanitize_key($status)));}return (int)$wpdb->get_var("SELECT COUNT(*) FROM {$this->table}");}
     public function open_count():int{global $wpdb;return (int)$wpdb->get_var("SELECT COUNT(*) FROM {$this->table} WHERE status='open'");}
     /**
      * Open conflicts whose conflict_type is NOT a recoverable/transient code –

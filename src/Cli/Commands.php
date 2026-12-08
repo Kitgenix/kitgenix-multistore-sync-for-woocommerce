@@ -10,8 +10,41 @@ final class Commands {
     public static function reconcile():void{$r=self::$plugin->get('reconciler')->run();\WP_CLI::success(sprintf('Checked %d records; drift %d; repairs %d.',$r['checked'],$r['drift'],$r['repaired']));}
     public static function sync_product(array$args):void{$id=(int)($args[0]??0);if(!$id)\WP_CLI::error('Provide a WooCommerce product ID.');$r=self::$plugin->get('product_sync')->sync_now($id);if(is_wp_error($r))\WP_CLI::error($r->get_error_message());\WP_CLI::success('Product sync queued.');}
     public static function index_orders(array$args,array$assoc_args):void{$days=max(1,min(3650,(int)($assoc_args['days']??90)));$count=self::$plugin->get('order_sync')->schedule_backfill($days);\WP_CLI::success(sprintf('%d orders queued for indexing from the last %d days.',$count,$days));}
-    // wp kitgenix-multistore-sync-for-woocommerce prune-events [--days=<n>] [--optimize]
-    public static function prune_events(array$args,array$assoc_args):void{$days=max(1,(int)($assoc_args['days']??self::$plugin->get('settings')->get('log_retention_days',30)));$events=self::$plugin->get('events');$passes=0;while($events->prune($days,60)){\WP_CLI::line(sprintf('Pass %d done, continuing...',++$passes));}\WP_CLI::success(sprintf('Pruned finished events older than %d days and emptied completed payloads.',$days));if(isset($assoc_args['optimize'])){\WP_CLI::line('Optimizing tables to reclaim disk space...');$events->optimize();\WP_CLI::success('Tables optimized.');}}
+    // wp kitgenix-multistore-sync-for-woocommerce prune-events [--hours=<n>] [--days=<n>] [--optimize]
+    public static function prune_events(array$args,array$assoc_args):void{
+        if(isset($assoc_args['hours']))$hours=max(1,(int)$assoc_args['hours']);
+        elseif(isset($assoc_args['days']))$hours=max(1,(int)$assoc_args['days']*24);
+        else $hours=self::$plugin->get('settings')->log_retention_hours();
+        $events=self::$plugin->get('events');$passes=0;$total_events=0;$total_deliveries=0;$total_payloads=0;$transient=0;$options=array();
+        // Same single-worker lock as the background maintenance job, so the two never overlap.
+        $lock=new \Kitgenix\MultiStore\Support\JobLock('maintenance');$token=$lock->acquire(300);
+        if(null===$token)\WP_CLI::error('A maintenance job is currently running (see Log → Database maintenance). Wait for it to finish, or reset it there if it is stuck, then try again.');
+        register_shutdown_function(static function()use($lock,$token):void{$lock->release($token);});
+        while(true){
+            $result=$events->prune($hours,60,$options+array('checkpoint'=>static fn():bool=>$lock->refresh($token,300)));
+            if(!$lock->refresh($token,300))\WP_CLI::error('Lost the maintenance lock (another worker took over after it expired). Stopping.');
+            if($result['error'])\WP_CLI::error('Database error while pruning: '.$result['error']);
+            // Carry the adapted batch size and compaction cursor into the next pass.
+            $options=array('batch'=>$result['batch'],'compact_after_id'=>$result['compact_after_id']);
+            if($result['transient_error']){
+                if(++$transient>=10)\WP_CLI::error('Giving up after 10 consecutive database timeouts/lock waits. Last error: '.$result['transient_error']);
+                \WP_CLI::warning(sprintf('%s - retrying with a batch of %d.',$result['transient_error'],$result['batch']));
+                sleep(min(30,2*$transient));
+            }else{$transient=0;}
+            $total_events+=$result['events_deleted'];$total_deliveries+=$result['deliveries_deleted'];$total_payloads+=$result['payloads_compacted'];
+            if($result['events_deleted']||$result['deliveries_deleted']||$result['payloads_compacted'])\WP_CLI::line(sprintf('Pass %d: %d events, %d deliveries deleted, %d payloads compacted.',++$passes,$result['events_deleted'],$result['deliveries_deleted'],$result['payloads_compacted']));
+            if(!$result['more'])break;
+        }
+        \WP_CLI::success(sprintf('Pruned %d events and %d deliveries older than %d hours; compacted %d payloads.',$total_events,$total_deliveries,$hours,$total_payloads));
+        if(isset($assoc_args['optimize'])){
+            \WP_CLI::line('Optimizing tables to reclaim disk space...');
+            $lock->refresh($token,2100);
+            $result=$events->optimize();
+            if(!$result['ok'])\WP_CLI::error('Table optimisation reported a failure: '.$result['error']);
+            foreach($result['details'] as$d)\WP_CLI::line(sprintf('%s: %s (%s)',$d['table'],$d['message'],$d['status']));
+            \WP_CLI::success('Tables optimized.');
+        }
+    }
     public static function doctor():void{$checks=self::$plugin->get('doctor')->local_checks();foreach($checks as$name=>$c)\WP_CLI::line(sprintf('%s %s: %s',$c['ok']?'✓':'✕',$name,$c['value']));}
 
     /**
